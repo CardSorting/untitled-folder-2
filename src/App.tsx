@@ -55,21 +55,23 @@ function AppContent() {
 
   return (
     <div className={styles.container}>
-      <CaptureControls
-        isCapturing={isCapturing}
-        onStartCapture={startCapture}
-        onStopCapture={stopCapture}
-      />
-      <StatusBar status={status} error={error} />
-      <AudioVisualizer 
-        analyser={analyser} 
-        isCapturing={isCapturing} 
-      />
-      <TranscriptionDisplay
-        transcriptBuffer={transcriptBuffer}
-        interimTranscript={interimTranscript}
-      />
-      <MessageList />
+      <div className={styles.content}>
+        <CaptureControls
+          isCapturing={isCapturing}
+          onStartCapture={startCapture}
+          onStopCapture={stopCapture}
+        />
+        <StatusBar status={status} error={error} />
+        <AudioVisualizer 
+          analyser={analyser} 
+          isCapturing={isCapturing} 
+        />
+        <TranscriptionDisplay
+          transcriptBuffer={transcriptBuffer}
+          interimTranscript={interimTranscript}
+        />
+        <MessageList />
+      </div>
     </div>
   );
 }

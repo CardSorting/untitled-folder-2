@@ -13,7 +13,7 @@
   scroll-behavior: smooth;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   border-top: 1px solid #E4E6EB;
 }
 
@@ -38,10 +38,10 @@
 .messageGroup {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 4px 0;
+  gap: 2px;
+  margin: 8px 0;
   position: relative;
-  max-width: 85%;
+  max-width: 70%;
 }
 
 .messageGroup.user {
@@ -49,14 +49,14 @@
 }
 
 .message {
-  padding: 6px 12px;
+  padding: 8px 12px;
   max-width: 100%;
   opacity: 1;
   transform: translateY(0);
   transition: all 0.2s ease;
   animation: slideIn 0.2s ease;
   position: relative;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
 }
 
@@ -133,12 +133,12 @@
 .message.system {
   background: #F0F2F5;
   color: #65676B;
-  margin: 8px auto;
+  margin: 12px auto;
   max-width: 92%;
-  border-radius: 12px;
+  border-radius: 18px;
   text-align: center;
-  font-size: 12px;
-  padding: 4px 10px;
+  font-size: 13px;
+  padding: 6px 12px;
 }
 
 .message.system:hover {
