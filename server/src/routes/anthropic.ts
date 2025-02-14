@@ -32,7 +32,7 @@ router.post('/chat', async (req: Request, res: Response) => {
 
     console.log('Sending message to Claude:', message);
     const response = await anthropic.messages.create({
-      model: "claude-3-sonnet-20240229",
+      model: "claude-3-5-sonnet-20241022",
       max_tokens: 1024,
       messages: [
         {
