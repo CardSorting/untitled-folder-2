@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AudioProvider, useAudio } from './context/AudioContext';
+import { WebSocketProvider } from './context/WebSocketContext';
 import { AudioVisualizer } from './components/AudioVisualizer/AudioVisualizer';
 import { CaptureControls } from './components/CaptureControls/CaptureControls';
 import { TranscriptionDisplay } from './components/TranscriptionDisplay/TranscriptionDisplay';
@@ -13,7 +14,6 @@ function AppContent() {
     startCapture,
     stopCapture,
     transcriptBuffer,
-    messages,
     status,
     error,
     audioContext,
@@ -69,15 +69,17 @@ function AppContent() {
         transcriptBuffer={transcriptBuffer}
         interimTranscript={interimTranscript}
       />
-      <MessageList messages={messages} />
+      <MessageList />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AudioProvider>
-      <AppContent />
-    </AudioProvider>
+    <WebSocketProvider>
+      <AudioProvider>
+        <AppContent />
+      </AudioProvider>
+    </WebSocketProvider>
   );
 }

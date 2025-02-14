@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { MessageListProps } from '../../types';
+import { useWebSocket } from '../../context/WebSocketContext';
 import styles from './MessageList.module.css';
 
-export function MessageList({ messages }: MessageListProps) {
+export function MessageList() {
+  const { messages, state } = useWebSocket();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -10,6 +11,31 @@ export function MessageList({ messages }: MessageListProps) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages]);
+
+  const renderContent = (content: string, type: 'message' | 'stream' | 'error') => {
+    if (type === 'stream') {
+      return (
+        <div className={styles.streamContent}>
+          {content}
+          <span className={styles.cursor}>▋</span>
+        </div>
+      );
+    }
+    return content;
+  };
+
+  if (!state.connected) {
+    return (
+      <div className={styles.messageList} ref={listRef}>
+        <div className={`${styles.message} ${styles.system}`}>
+          <div className={styles.messageSender}>System</div>
+          <div className={styles.messageContent}>
+            {state.error || 'Connecting to server...'}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (messages.length === 0) {
     return (
@@ -34,7 +60,9 @@ export function MessageList({ messages }: MessageListProps) {
           className={`${styles.message} ${styles[message.sender.toLowerCase()]}`}
         >
           <div className={styles.messageSender}>{message.sender}</div>
-          <div className={styles.messageContent}>{message.content}</div>
+          <div className={styles.messageContent}>
+            {renderContent(message.content, message.type)}
+          </div>
         </div>
       ))}
     </div>

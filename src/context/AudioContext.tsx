@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useCallback, useState, useMemo } from 'react';
-import { AudioState, AudioContextState, Message } from '../types';
-import { ApiService } from '../services/ApiService';
+import { AudioState, AudioContextState } from '../types';
 import { AudioService } from '../services/AudioService';
+import { useWebSocket } from './WebSocketContext';
 import { TranscriptionService } from '../services/TranscriptionService';
 import { StateManager } from '../services/StateManager';
 import { LogService } from '../services/LogService';
@@ -10,7 +10,6 @@ import { ApiError, AudioContextError, TranscriptionError } from '../types/errors
 interface AudioContextValue extends AudioState, AudioContextState {
   startCapture: () => Promise<void>;
   stopCapture: () => void;
-  messages: Message[];
   status: string;
   error: string;
 }
@@ -20,10 +19,11 @@ const AudioContext = createContext<AudioContextValue | undefined>(undefined);
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isCapturing, setIsCapturing] = useState(false);
   
+  const { sendMessage } = useWebSocket();
+
   // Initialize services as singletons using useMemo
   const services = useMemo(() => ({
     state: StateManager.getInstance(),
-    api: ApiService.getInstance(),
     audio: AudioService.getInstance(),
     transcription: TranscriptionService.getInstance(),
     log: LogService.getInstance()
@@ -39,29 +39,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
     services.log.info('Processing transcript', `Length: ${transcript.length} characters`);
 
-    services.state.addMessage({
-      id: Date.now().toString(),
-      sender: 'User',
-      content: transcript
-    });
-
     try {
-      const response = await services.api.sendMessage(transcript);
-      
-      services.state.addMessage({
-        id: Date.now().toString(),
-        sender: 'Claude',
-        content: response
-      });
-
-      services.log.info('Processed transcript successfully', 'Received response from Claude');
+      sendMessage(transcript);
+      services.log.info('Sent transcript via WebSocket');
     } catch (error) {
-      services.state.addMessage({
-        id: Date.now().toString(),
-        sender: 'System',
-        content: "Failed to get Claude's response. Please try again."
-      });
-      
       handleError(error as Error);
     }
   }, [services, handleError]);
@@ -111,7 +92,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     mediaStream: null,
     recognition: null,
     analyser: null,
-    messages: services.state.getMessages(),
     status: services.state.getStatus(),
     error: services.state.getError(),
     startCapture,

@@ -59,3 +59,33 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
+
+.streamContent {
+  display: inline;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.cursor {
+  display: inline-block;
+  margin-left: 2px;
+  width: 2px;
+  height: 1em;
+  background-color: #666;
+  animation: blink 1s step-end infinite;
+  vertical-align: middle;
+  user-select: none;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.streamContent {
+  display: inline;
+  animation: fadeIn 0.2s ease-out;
+}
