@@ -4,86 +4,198 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
+  position: relative;
+  z-index: var(--z-sticky);
+}
+
+.statusBar::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--space-4) * -1);
+  right: calc(var(--space-4) * -1);
+  bottom: calc(var(--space-2) * -1);
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--slate-6),
+    transparent
+  );
+  opacity: 0.5;
 }
 
 .title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
   color: var(--slate-12);
   margin: 0;
   white-space: nowrap;
+  letter-spacing: -0.01em;
+  background: linear-gradient(
+    to right,
+    var(--slate-12),
+    var(--slate-11)
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: opacity var(--transition-normal);
+}
+
+.title:hover {
+  opacity: 0.9;
 }
 
 .status {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
   color: var(--slate-11);
   margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--slate-3);
+  border: 1px solid var(--slate-6);
+  transition: all var(--transition-normal);
+}
+
+.status:hover {
+  background: var(--slate-4);
+  border-color: var(--slate-7);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
   flex-shrink: 0;
+  transition: all var(--transition-normal);
 }
 
 .indicator.connected {
   background: var(--green-9);
-  box-shadow: 0 0 0 2px var(--green-a3);
+  box-shadow: 0 0 0 2px var(--green-a3),
+              0 0 8px var(--green-a5);
 }
 
 .indicator.disconnected {
   background: var(--red-9);
-  box-shadow: 0 0 0 2px var(--red-a3);
+  box-shadow: 0 0 0 2px var(--red-a3),
+              0 0 8px var(--red-a5);
 }
 
 .indicator.connecting {
   background: var(--amber-9);
-  box-shadow: 0 0 0 2px var(--amber-a3);
-  animation: pulse 2s infinite;
+  box-shadow: 0 0 0 2px var(--amber-a3),
+              0 0 8px var(--amber-a5);
+  animation: statusPulse 2s infinite;
+}
+
+@keyframes statusPulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
+  position: relative;
+}
+
+.actions::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--space-2) * -1);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 60%;
+  background: var(--slate-6);
+  opacity: 0.5;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all var(--transition-normal);
   background: var(--slate-3);
   border: 1px solid var(--slate-7);
   color: var(--slate-11);
   height: 32px;
+  position: relative;
+  overflow: hidden;
+}
+
+.button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    var(--slate-4),
+    var(--slate-3)
+  );
+  opacity: 0;
+  transition: opacity var(--transition-normal);
+}
+
+.button > * {
+  position: relative;
+  z-index: 1;
 }
 
 .button:hover {
-  background: var(--slate-4);
+  border-color: var(--slate-8);
   color: var(--slate-12);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.button:hover::before {
+  opacity: 1;
 }
 
 .button:active {
-  background: var(--slate-5);
+  transform: translateY(0);
+  background: var(--slate-4);
 }
 
 .iconButton {
   composes: button;
   padding: 0;
   width: 32px;
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(4px);
+}
+
+.iconButton:hover {
+  transform: translateY(-1px) scale(1.05);
+}
+
+.iconButton:active {
+  transform: scale(0.95);
 }
 
 @keyframes pulse {
@@ -99,17 +211,22 @@
 }
 
 @media (max-width: 640px) {
+  .statusBar {
+    gap: var(--space-2);
+  }
+
   .title {
-    font-size: 16px;
+    font-size: var(--font-size-md);
   }
 
   .status {
-    font-size: 13px;
+    font-size: var(--font-size-xs);
+    padding: var(--space-1);
   }
 
   .button {
-    padding: 4px 10px;
-    font-size: 13px;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-xs);
     height: 28px;
   }
 
@@ -118,13 +235,33 @@
   }
 
   .indicator {
-    width: 6px;
-    height: 6px;
+    width: var(--space-1);
+    height: var(--space-1);
   }
 }
 
 @media (max-width: 480px) {
+  .statusBar {
+    gap: var(--space-1);
+  }
+
   .statusText {
+    display: none;
+  }
+
+  .status {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .status:hover {
+    background: transparent;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .actions::before {
     display: none;
   }
 }

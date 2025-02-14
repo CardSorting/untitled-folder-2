@@ -4,7 +4,7 @@
   flex: 1;
   width: 100%;
   height: 100%;
-  padding: 16px 24px;
+  padding: var(--space-4) var(--space-6);
   background: var(--slate-1);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -12,7 +12,7 @@
   scroll-behavior: smooth;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-4);
 }
 
 .messageList::-webkit-scrollbar {
@@ -21,12 +21,12 @@
 
 .messageList::-webkit-scrollbar-track {
   background: var(--slate-2);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .messageList::-webkit-scrollbar-thumb {
   background-color: var(--slate-8);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 2px solid var(--slate-2);
 }
 
@@ -37,24 +37,44 @@
 .messageGroup {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 8px 0;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  position: relative;
+}
+
+.messageGroup::before {
+  content: '';
+  position: absolute;
+  left: var(--space-4);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--slate-4);
+  opacity: 0.5;
+  border-radius: var(--radius-full);
+}
+
+.messageGroup.user::before {
+  background: var(--blue-4);
+  left: auto;
+  right: var(--space-4);
 }
 
 .message {
-  padding: 8px 16px;
+  padding: var(--space-3) var(--space-4);
   max-width: 85%;
   opacity: 1;
   transform: translateY(0);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  animation: slideIn 0.2s ease-out;
+  transition: all var(--transition-normal);
+  animation: slideIn var(--transition-normal);
   position: relative;
+  backdrop-filter: blur(8px);
 }
 
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(var(--space-2));
   }
   to {
     opacity: 1;
@@ -81,15 +101,21 @@
   animation: shimmer 2s infinite linear;
   min-height: 80px;
   border: 1px solid var(--slate-6);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
 }
 
 .message.user {
   background: var(--blue-3);
   border: 1px solid var(--blue-6);
   margin-left: auto;
-  border-radius: 16px 4px 16px 16px;
-  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--blue-a2);
+  border-radius: var(--radius-2xl) var(--radius-sm) var(--radius-2xl) var(--radius-2xl);
+  box-shadow: var(--shadow-md), var(--inner-shadow);
+}
+
+.message.user:hover {
+  background: var(--blue-4);
+  box-shadow: var(--shadow-lg), var(--inner-shadow-hover);
+  transform: translateY(-1px);
 }
 
 .message.claude,
@@ -97,64 +123,80 @@
   background: var(--slate-2);
   border: 1px solid var(--slate-6);
   margin-right: auto;
-  border-radius: 4px 16px 16px 16px;
-  box-shadow: var(--shadow-sm), var(--inner-shadow);
+  border-radius: var(--radius-sm) var(--radius-2xl) var(--radius-2xl) var(--radius-2xl);
+  box-shadow: var(--shadow-md), var(--inner-shadow);
+}
+
+.message.claude:hover,
+.message.ai:hover {
+  background: var(--slate-3);
+  box-shadow: var(--shadow-lg), var(--inner-shadow-hover);
+  transform: translateY(-1px);
 }
 
 .message.consecutive {
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 
 .message.user.consecutive {
-  border-radius: 16px 4px 16px 16px;
+  border-radius: var(--radius-xl) var(--radius-sm) var(--radius-xl) var(--radius-xl);
 }
 
 .message.claude.consecutive,
 .message.ai.consecutive {
-  border-radius: 4px 16px 16px 16px;
+  border-radius: var(--radius-sm) var(--radius-xl) var(--radius-xl) var(--radius-xl);
 }
 
 .message.system {
   background: var(--amber-3);
   border: 1px solid var(--amber-6);
-  margin: 12px auto;
+  margin: var(--space-3) auto;
   max-width: 92%;
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--amber-a2);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md), var(--inner-shadow);
   text-align: center;
-  font-size: 0.9em;
+  font-size: var(--font-size-sm);
+  color: var(--amber-12);
 }
 
-.message:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md), var(--inner-shadow);
+.message.system:hover {
+  background: var(--amber-4);
+  box-shadow: var(--shadow-lg), var(--inner-shadow-hover);
 }
 
 .messageSender {
-  font-weight: 600;
-  font-size: 0.9em;
-  margin-bottom: 4px;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-2);
   color: var(--slate-11);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  letter-spacing: 0.01em;
 }
 
 .avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
   background: var(--slate-3);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--slate-11);
   border: 1px solid var(--slate-6);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+}
+
+.avatar:hover {
+  transform: scale(1.1);
+  box-shadow: var(--shadow-md);
 }
 
 .timestamp {
-  font-size: 0.75em;
+  font-size: var(--font-size-xs);
   color: var(--slate-9);
   margin-left: auto;
 }
@@ -163,13 +205,33 @@
   white-space: pre-wrap;
   word-wrap: break-word;
   color: var(--slate-12);
-  font-size: 0.95em;
-  line-height: 1.5;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-relaxed);
+  letter-spacing: 0.01em;
+}
+
+.messageContent code {
+  background: var(--slate-3);
+  padding: 0.2em 0.4em;
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.messageContent pre {
+  background: var(--slate-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: var(--line-height-normal);
+  border: 1px solid var(--slate-6);
 }
 
 .streamContent {
   display: inline;
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn var(--transition-normal);
 }
 
 @keyframes blink {
@@ -179,7 +241,7 @@
 
 .cursor {
   display: inline-block;
-  margin-left: 2px;
+  margin-left: var(--space-1);
   width: 2px;
   height: 1em;
   background-color: var(--slate-11);
@@ -191,4 +253,24 @@
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .messageList {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .message {
+    max-width: 90%;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .messageContent {
+    font-size: var(--font-size-sm);
+  }
+
+  .avatar {
+    width: var(--space-5);
+    height: var(--space-5);
+  }
 }
