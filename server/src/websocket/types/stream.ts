@@ -2,8 +2,29 @@ import { Socket } from 'socket.io';
 import { WebSocketMessage } from '../../types/websocket';
 
 export interface StreamConfig {
-  characterThreshold?: number;
-  sentenceEndPatterns?: RegExp[];
+  mode?: 'strict' | 'default' | 'lenient';
+  custom?: {
+    characterLength?: {
+      minLength?: number;
+      maxLength?: number;
+      wordBoundaries?: boolean;
+      allowPartialWords?: boolean;
+      minWords?: number;
+    };
+    sentenceBased?: {
+      sentenceEndings?: RegExp[];
+      completionPatterns?: RegExp[];
+      minWords?: number;
+      contextWindow?: number;
+    };
+    semanticContext?: {
+      minSemanticUnits?: number;
+      maxSemanticUnits?: number;
+      requireTopicCompletion?: boolean;
+      topicTransitionPatterns?: RegExp[];
+    };
+    requireAll?: boolean;
+  };
 }
 
 export interface IStreamBuffer {

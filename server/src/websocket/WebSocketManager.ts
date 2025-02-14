@@ -12,11 +12,28 @@ export class WebSocketManager {
   private constructor() {
     this.anthropicHandler = AnthropicStreamHandler.getInstance();
     
-    // Configure with default settings
+    // Configure with strict settings for better context preservation
     this.anthropicHandler.configure({
-      characterThreshold: 100,
-      sentenceEndPatterns: [/[.!?]\s*$/]
-    } as StreamConfig);
+      mode: 'strict',
+      custom: {
+        characterLength: {
+          minLength: 150,
+          maxLength: 1500,
+          wordBoundaries: true,
+          minWords: 15
+        },
+        sentenceBased: {
+          minWords: 10,
+          contextWindow: 3
+        },
+        semanticContext: {
+          minSemanticUnits: 2,
+          maxSemanticUnits: 4,
+          requireTopicCompletion: true
+        },
+        requireAll: true
+      }
+    });
   }
 
   public static getInstance(): WebSocketManager {

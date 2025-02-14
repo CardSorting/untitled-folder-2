@@ -4,7 +4,12 @@ import { IAIStreamHandler, IStreamBuffer, IStreamEmitter, IStreamProcessor, IStr
 import { StreamBuffer } from '../streams/buffer';
 import { SocketStreamEmitter } from '../streams/emitter';
 import { AnthropicStreamProcessor, StreamProcessorFactory } from '../streams/processor';
-import { CombinedStrategy } from '../strategies/stream-strategies';
+import { 
+  CombinedStrategy,
+  CharacterLengthStrategy,
+  SentenceBasedStrategy,
+  SemanticContextStrategy
+} from '../strategies/stream-strategies';
 import { AnthropicClient } from './anthropic-client';
 
 export class AnthropicStreamHandler implements IAIStreamHandler {
@@ -14,9 +19,23 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
   private readonly processor: IStreamProcessor;
 
   private constructor() {
-    this.strategy = CombinedStrategy.createDefault();
+    // Use strict strategy by default for better context preservation
+    this.strategy = CombinedStrategy.createStrict();
     this.modelClient = AnthropicClient.createFromEnv();
     this.processor = StreamProcessorFactory.createAnthropicProcessor();
+  }
+
+  private setStrategy(type: 'strict' | 'default' | 'lenient'): void {
+    switch (type) {
+      case 'strict':
+        this.strategy = CombinedStrategy.createStrict();
+        break;
+      case 'lenient':
+        this.strategy = CombinedStrategy.createLenient();
+        break;
+      default:
+        this.strategy = CombinedStrategy.createDefault();
+    }
   }
 
   public static getInstance(): AnthropicStreamHandler {
@@ -27,9 +46,17 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
   }
 
   public configure(config: StreamConfig): void {
-    // Update strategy based on configuration
-    if (config.characterThreshold || config.sentenceEndPatterns) {
-      this.strategy = CombinedStrategy.createDefault();
+    if (config.mode) {
+      this.setStrategy(config.mode as 'strict' | 'default' | 'lenient');
+    }
+
+    // Allow custom strategy configuration
+    if (config.custom) {
+      this.strategy = new CombinedStrategy([
+        new CharacterLengthStrategy(config.custom.characterLength),
+        new SentenceBasedStrategy(config.custom.sentenceBased),
+        new SemanticContextStrategy(config.custom.semanticContext)
+      ], config.custom.requireAll ?? true);
     }
   }
 
