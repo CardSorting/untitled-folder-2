@@ -12,12 +12,12 @@ function isTextContent(content: any): content is TextContent {
 
 const router = express.Router();
 
-// Initialize Anthropic client
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY
-});
-
 router.post('/chat', async (req: Request, res: Response) => {
+  // Initialize Anthropic client
+  const anthropic = new Anthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY
+  });
+
   try {
     console.log('Received chat request:', req.body);
     const { message } = req.body;
