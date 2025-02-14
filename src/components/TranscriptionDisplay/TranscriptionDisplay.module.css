@@ -1,0 +1,42 @@
+.container {
+  margin-top: 20px;
+}
+
+.container h3 {
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.transcription {
+  padding: 15px;
+  background: #f8f9fa;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  min-height: 100px;
+}
+
+.buffer {
+  margin-bottom: 10px;
+  color: #28a745;
+}
+
+.interim {
+  color: #666;
+}
+
+.buffer span,
+.interim span {
+  font-weight: bold;
+}
+
+.placeholder {
+  color: #999;
+  font-style: italic;
+}
+
+.buffer,
+.interim,
+.placeholder {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}

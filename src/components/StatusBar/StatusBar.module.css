@@ -1,0 +1,12 @@
+.status {
+  text-align: center;
+  color: #666;
+  margin: 10px 0;
+}
+
+.error {
+  text-align: center;
+  color: #f44336;
+  margin: 10px 0;
+  font-weight: bold;
+}
