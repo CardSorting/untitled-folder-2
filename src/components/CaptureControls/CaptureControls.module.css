@@ -1,27 +1,103 @@
+@import '../../styles/radix-colors.css';
+
 .controls {
-  margin-bottom: 20px;
-  text-align: center;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 16px;
+}
+
+.buttonGroup {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 10px 20px;
-  font-size: 16px;
-  background-color: #4CAF50;
-  color: white;
-  border: none;
-  border-radius: 4px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.3s;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--slate-3);
+  border: 1px solid var(--slate-7);
+  color: var(--slate-12);
+  height: 40px;
+  min-width: 40px;
 }
 
 .button:hover {
-  background-color: #45a049;
+  background: var(--slate-4);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.button:active {
+  background: var(--slate-5);
+  transform: translateY(0);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .button.recording {
-  background-color: #f44336;
+  background: var(--red-3);
+  border-color: var(--red-7);
+  color: var(--red-11);
+  animation: pulse 2s infinite;
 }
 
 .button.recording:hover {
-  background-color: #d32f2f;
+  background: var(--red-4);
+}
+
+.button.recording:active {
+  background: var(--red-5);
+}
+
+.iconButton {
+  composes: button;
+  padding: 0;
+  width: 40px;
+  border-radius: 20px;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--red-a6);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (max-width: 640px) {
+  .controls {
+    padding: 0 8px;
+  }
+
+  .button {
+    padding: 8px 16px;
+    font-size: 14px;
+    height: 36px;
+  }
+
+  .iconButton {
+    width: 36px;
+    height: 36px;
+  }
 }

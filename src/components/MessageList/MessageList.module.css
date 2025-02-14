@@ -1,17 +1,18 @@
 @import '../../styles/radix-colors.css';
 
 .messageList {
-  height: 70vh;
-  margin: 20px auto;
-  padding: 15px;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  padding: 16px 24px;
   background: var(--slate-1);
-  border: 1px solid var(--slate-6);
-  border-radius: 12px;
-  box-shadow: var(--shadow-md), var(--inner-shadow);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--slate-8) transparent;
   scroll-behavior: smooth;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .messageList::-webkit-scrollbar {
@@ -33,14 +34,21 @@
   background-color: var(--slate-9);
 }
 
+.messageGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+}
+
 .message {
-  margin-bottom: 15px;
-  padding: 12px 16px;
-  max-width: 80%;
+  padding: 8px 16px;
+  max-width: 85%;
   opacity: 1;
   transform: translateY(0);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   animation: slideIn 0.2s ease-out;
+  position: relative;
 }
 
 @keyframes slideIn {
@@ -79,8 +87,8 @@
 .message.user {
   background: var(--blue-3);
   border: 1px solid var(--blue-6);
-  margin-left: 20%;
-  border-radius: 12px 12px 2px 12px;
+  margin-left: auto;
+  border-radius: 16px 4px 16px 16px;
   box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--blue-a2);
 }
 
@@ -88,19 +96,33 @@
 .message.ai {
   background: var(--slate-2);
   border: 1px solid var(--slate-6);
-  margin-right: 20%;
-  border-radius: 12px 12px 12px 2px;
+  margin-right: auto;
+  border-radius: 4px 16px 16px 16px;
   box-shadow: var(--shadow-sm), var(--inner-shadow);
+}
+
+.message.consecutive {
+  margin-top: 2px;
+}
+
+.message.user.consecutive {
+  border-radius: 16px 4px 16px 16px;
+}
+
+.message.claude.consecutive,
+.message.ai.consecutive {
+  border-radius: 4px 16px 16px 16px;
 }
 
 .message.system {
   background: var(--amber-3);
   border: 1px solid var(--amber-6);
-  margin: 15px auto;
-  max-width: 90%;
-  border-radius: 8px;
+  margin: 12px auto;
+  max-width: 92%;
+  border-radius: 12px;
   box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--amber-a2);
   text-align: center;
+  font-size: 0.9em;
 }
 
 .message:hover {
@@ -109,15 +131,40 @@
 }
 
 .messageSender {
-  font-weight: bold;
-  margin-bottom: 5px;
+  font-weight: 600;
+  font-size: 0.9em;
+  margin-bottom: 4px;
   color: var(--slate-11);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--slate-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--slate-11);
+  border: 1px solid var(--slate-6);
+}
+
+.timestamp {
+  font-size: 0.75em;
+  color: var(--slate-9);
+  margin-left: auto;
 }
 
 .messageContent {
   white-space: pre-wrap;
   word-wrap: break-word;
   color: var(--slate-12);
+  font-size: 0.95em;
+  line-height: 1.5;
 }
 
 .streamContent {

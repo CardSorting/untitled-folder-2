@@ -1,8 +1,105 @@
+@import '../../styles/radix-colors.css';
+
 .visualizer {
+  position: relative;
   width: 100%;
-  height: 100px;
-  margin: 20px 0;
-  background: #f8f9fa;
-  border: 1px solid #ddd;
+  height: 40px;
+  background: var(--slate-2);
+  border: 1px solid var(--slate-6);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: height 0.3s ease;
+}
+
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--slate-2) 0%,
+    transparent 5%,
+    transparent 95%,
+    var(--slate-2) 100%
+  );
+  pointer-events: none;
+}
+
+.collapsed {
+  height: 24px;
+}
+
+.toggleButton {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  background: var(--slate-3);
+  border: 1px solid var(--slate-7);
   border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--slate-11);
+  z-index: 2;
+  transition: all 0.2s ease;
+}
+
+.toggleButton:hover {
+  background: var(--slate-4);
+  color: var(--slate-12);
+}
+
+.toggleButton svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.3s ease;
+}
+
+.collapsed .toggleButton svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 640px) {
+  .visualizer {
+    height: 32px;
+  }
+
+  .collapsed {
+    height: 20px;
+  }
+
+  .toggleButton {
+    width: 16px;
+    height: 16px;
+    right: 6px;
+  }
+
+  .toggleButton svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .visualizer {
+    height: 28px;
+  }
+
+  .collapsed {
+    height: 16px;
+  }
 }
