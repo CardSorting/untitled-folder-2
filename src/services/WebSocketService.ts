@@ -48,7 +48,7 @@ export class WebSocketService implements IWebSocketService {
 
     this.connectionPromise = new Promise((resolve, reject) => {
       try {
-        const wsUrl = this.configService.getApiUrl();
+        const wsUrl = this.configService.getWsUrl();
         this.socket = io(wsUrl, {
           transports: ['websocket'],
           reconnection: true,

@@ -2,6 +2,7 @@ import { ConfigurationError } from '../types/errors';
 
 interface Config {
   apiUrl: string;
+  wsUrl: string;
 }
 
 export class ConfigService {
@@ -22,7 +23,8 @@ export class ConfigService {
 
   private loadConfig(): Config {
     return {
-      apiUrl: import.meta.env.VITE_API_URL
+      apiUrl: import.meta.env.VITE_API_URL,
+      wsUrl: import.meta.env.VITE_WS_URL
     };
   }
 
@@ -34,12 +36,20 @@ export class ConfigService {
       );
     }
 
+    if (!this.config.wsUrl) {
+      throw new ConfigurationError(
+        'WebSocket URL is not configured',
+        'Please ensure VITE_WS_URL is set in your environment variables'
+      );
+    }
+
     try {
       new URL(this.config.apiUrl);
+      new URL(this.config.wsUrl);
     } catch (error) {
       throw new ConfigurationError(
-        'Invalid API URL format',
-        `The configured URL "${this.config.apiUrl}" is not a valid URL`
+        'Invalid URL format',
+        `One of the configured URLs is not valid`
       );
     }
   }
@@ -50,6 +60,10 @@ export class ConfigService {
 
   public getApiUrl(): string {
     return this.config.apiUrl;
+  }
+
+  public getWsUrl(): string {
+    return this.config.wsUrl;
   }
 
   // Method to validate a specific URL
