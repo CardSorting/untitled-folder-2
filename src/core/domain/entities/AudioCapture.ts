@@ -3,6 +3,17 @@ export interface CaptureState {
   startTime: Date | null;
   lastActivity: Date | null;
   error?: string;
+  systemAudio: {
+    hasSystemAudio: boolean;
+    systemAudioError?: string;
+  };
+}
+
+export interface AudioCaptureEvent {
+  type: 'SYSTEM_AUDIO_READY' | 'SYSTEM_AUDIO_ERROR' | 'CAPTURE_STATE_CHANGED';
+  timestamp: Date;
+  error?: string;
+  details?: string;
 }
 
 export interface TranscriptBuffer {
@@ -15,38 +26,91 @@ export class AudioCapture {
   private state: CaptureState;
   private transcriptionBuffer: TranscriptBuffer[];
   private readonly maxBufferSize: number;
+  private eventHandlers: ((event: AudioCaptureEvent) => void)[] = [];
 
   constructor(maxBufferSize: number = 100) {
     this.state = {
       isCapturing: false,
       startTime: null,
-      lastActivity: null
+      lastActivity: null,
+      error: undefined,
+      systemAudio: {
+        hasSystemAudio: false,
+        systemAudioError: undefined
+      }
     };
     this.transcriptionBuffer = [];
     this.maxBufferSize = maxBufferSize;
+  }
+
+  public onEvent(handler: (event: AudioCaptureEvent) => void): void {
+    this.eventHandlers.push(handler);
+  }
+
+  private emitEvent(event: AudioCaptureEvent): void {
+    this.eventHandlers.forEach(handler => handler(event));
   }
 
   public startCapture(): void {
     if (!this.state.isCapturing) {
       const now = new Date();
       this.state = {
+        ...this.state,
         isCapturing: true,
         startTime: now,
         lastActivity: now,
-        error: undefined
+        error: undefined,
+        systemAudio: {
+          ...this.state.systemAudio,
+          systemAudioError: undefined
+        }
       };
       this.transcriptionBuffer = [];
+
+      this.emitEvent({
+        type: 'CAPTURE_STATE_CHANGED',
+        timestamp: now
+      });
     }
   }
 
   public stopCapture(error?: string): void {
     if (this.state.isCapturing) {
+      const now = new Date();
       this.state = {
         ...this.state,
         isCapturing: false,
-        error
+        error,
+        lastActivity: now
       };
+
+      this.emitEvent({
+        type: 'CAPTURE_STATE_CHANGED',
+        timestamp: now,
+        error
+      });
     }
+  }
+
+  public setSystemAudioState(ready: boolean, error?: string): void {
+    this.state = {
+      ...this.state,
+      systemAudio: {
+        hasSystemAudio: ready,
+        systemAudioError: error
+      }
+    };
+
+    this.emitEvent({
+      type: ready ? 'SYSTEM_AUDIO_READY' : 'SYSTEM_AUDIO_ERROR',
+      timestamp: new Date(),
+      error,
+      details: error
+    });
+  }
+
+  public hasSystemAudio(): boolean {
+    return this.state.systemAudio.hasSystemAudio;
   }
 
   public updateActivity(): void {

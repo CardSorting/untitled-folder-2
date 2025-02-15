@@ -1,9 +1,14 @@
 import React, { createContext, useContext, useCallback, useState, useEffect } from 'react';
-import { AudioState, AudioContextState } from '../types';
+import { AudioContextState } from '../types';
 import { useWebSocket } from './WebSocketContext';
 import { LogService } from '../services/LogService';
 import { TranscriptionFactory } from '../core/application/factory/TranscriptionFactory';
 import { ConnectionStateChanged } from '../core/domain/events/ConnectionStateChanged';
+import { AudioCaptureEvent } from '../core/domain/entities/AudioCapture';
+
+import { SystemAudioState } from '../core/infrastructure/adapters/SystemAudioAdapter';
+import { AudioState } from '../types';
+
 
 interface AudioContextValue extends AudioState, AudioContextState {
   startCapture: () => Promise<void>;
@@ -20,6 +25,12 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [error, setError] = useState<string>('');
   const [status, setStatus] = useState<string>('Ready to capture');
   const [transcriptBuffer, setTranscriptBuffer] = useState<string>('');
+  const [systemAudioState, setSystemAudioState] = useState<SystemAudioState & { hasSystemAudio: boolean; systemAudioError?: string }>({
+    analyser: null,
+    audioContext: null,
+    mediaStream: null,
+    hasSystemAudio: false
+  });
   
   const { state: wsState } = useWebSocket();
   const logService = LogService.getInstance();
@@ -28,6 +39,25 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const handleConnectionStateChange = useCallback((event: ConnectionStateChanged) => {
     if (!event.connected && event.error) {
       setError(event.error);
+    }
+  }, []);
+
+  const handleAudioCaptureEvent = useCallback((event: AudioCaptureEvent) => {
+    switch (event.type) {
+      case 'SYSTEM_AUDIO_READY':
+        setSystemAudioState(prev => ({ ...prev, hasSystemAudio: true, systemAudioError: undefined }));
+        break;
+      case 'SYSTEM_AUDIO_ERROR':
+        setSystemAudioState(prev => ({ ...prev, hasSystemAudio: false, systemAudioError: event.error }));
+        if (event.error) {
+          setError(event.error);
+        }
+        break;
+      case 'CAPTURE_STATE_CHANGED':
+        if (event.error) {
+          setError(event.error);
+        }
+        break;
     }
   }, []);
 
@@ -40,10 +70,26 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       onConnectionStateChange: handleConnectionStateChange
     });
 
+    if (service) {
+      // Set initial system audio state
+      setSystemAudioState({
+        analyser: service.getAnalyser(),
+        audioContext: service.getAudioContext(),
+        mediaStream: service.getMediaStream(),
+        hasSystemAudio: false
+      });
+    }
+
+    // Subscribe to audio capture events
+    const audioCapture = factory.getAudioCapture();
+    if (audioCapture) {
+      audioCapture.onEvent(handleAudioCaptureEvent);
+    }
+
     return () => {
       factory.reset();
     };
-  }, [handleConnectionStateChange]);
+  }, [handleConnectionStateChange, handleAudioCaptureEvent]);
 
   const handleTranscript = useCallback((transcript: string) => {
     if (!transcript.trim()) return;
@@ -83,7 +129,7 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       }
 
       setIsCapturing(true);
-      setStatus('Capturing system audio...');
+      setStatus('Select a window/tab to share audio from...');
       logService.info('Audio capture started');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to start capture';
@@ -111,19 +157,38 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     logService.info('Audio capture stopped successfully');
   }, [logService]);
 
+  // Update system audio state when service is active
+  useEffect(() => {
+    if (isCapturing) {
+      const service = factory.getTranscriptionService();
+      if (service) {
+        setSystemAudioState(prev => ({
+          ...prev,
+          analyser: service.getAnalyser(),
+          audioContext: service.getAudioContext(),
+          mediaStream: service.getMediaStream()
+        }));
+      }
+    }
+  }, [isCapturing]);
+
   const contextValue: AudioContextValue = {
     isCapturing,
     transcriptBuffer,
-    lastSpeechTime: null, // Now managed by AudioCapture domain entity
-    audioContext: null,
-    mediaStream: null,
-    recognition: null,
-    analyser: null,
+    lastSpeechTime: null,
     status,
     error,
     startCapture,
     stopCapture,
-    handleTranscript
+    handleTranscript,
+    systemAudio: {
+      hasSystemAudio: systemAudioState.hasSystemAudio,
+      systemAudioError: systemAudioState.systemAudioError
+    },
+    audioContext: systemAudioState.audioContext,
+    mediaStream: systemAudioState.mediaStream,
+    analyser: systemAudioState.analyser,
+    recognition: null // No longer used directly
   };
 
   return <AudioContext.Provider value={contextValue}>{children}</AudioContext.Provider>;

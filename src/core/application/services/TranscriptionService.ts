@@ -3,6 +3,7 @@ import { AudioCapture } from '../../domain/entities/AudioCapture';
 import { WebSocketConnection, Message } from '../../domain/entities/WebSocketConnection';
 import { StartCaptureCommand, StopCaptureCommand, SendTranscriptCommand } from '../commands/TranscriptionCommands';
 import { BrowserSpeechAdapter } from '../../infrastructure/adapters/BrowserSpeechAdapter';
+import { SystemAudioAdapter } from '../../infrastructure/adapters/SystemAudioAdapter';
 
 export interface CommandResult<T = void> {
   success: boolean;
@@ -14,6 +15,7 @@ export class TranscriptionService {
   private audioCapture: AudioCapture;
   private webSocketConnection: WebSocketConnection;
   private speechAdapter: BrowserSpeechAdapter;
+  private systemAudioAdapter: SystemAudioAdapter;
   private readonly processingInterval: number;
   private processingTimer: NodeJS.Timeout | null = null;
 
@@ -26,7 +28,19 @@ export class TranscriptionService {
     this.webSocketConnection = webSocketConnection;
     this.processingInterval = processingIntervalMs;
     this.speechAdapter = new BrowserSpeechAdapter(audioCapture);
+    this.systemAudioAdapter = new SystemAudioAdapter();
     this.setupErrorHandling();
+  }
+
+  private async initializeSystemAudio(): Promise<void> {
+    try {
+      await this.systemAudioAdapter.initialize();
+      this.audioCapture.setSystemAudioState(true);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      this.audioCapture.setSystemAudioState(false, message);
+      throw error;
+    }
   }
 
   private setupErrorHandling(): void {
@@ -46,6 +60,10 @@ export class TranscriptionService {
         };
       }
 
+      // Initialize system audio first
+      await this.initializeSystemAudio();
+      
+      // Then start capture and recognition
       this.audioCapture.startCapture();
       this.speechAdapter.startRecognition();
       this.startTranscriptProcessing();
@@ -64,6 +82,7 @@ export class TranscriptionService {
     try {
       this.stopTranscriptProcessing();
       this.speechAdapter.stopRecognition();
+      this.systemAudioAdapter.cleanup();
       this.audioCapture.stopCapture(command.reason);
       
       // Process any remaining transcripts
@@ -146,5 +165,18 @@ export class TranscriptionService {
   public dispose(): void {
     this.stopTranscriptProcessing();
     this.speechAdapter.dispose();
+    this.systemAudioAdapter.cleanup();
+  }
+
+  public getAnalyser(): AnalyserNode | null {
+    return this.systemAudioAdapter.getAnalyser();
+  }
+
+  public getAudioContext(): AudioContext | null {
+    return this.systemAudioAdapter.getAudioContext();
+  }
+
+  public getMediaStream(): MediaStream | null {
+    return this.systemAudioAdapter.getMediaStream();
   }
 }

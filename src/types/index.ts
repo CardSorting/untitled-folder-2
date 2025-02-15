@@ -7,7 +7,7 @@ export interface Message {
 export interface AudioState {
     isCapturing: boolean;
     transcriptBuffer: string;
-    lastSpeechTime: number | null;
+    lastSpeechTime: Date | null;
 }
 
 export interface AudioContextState {
@@ -15,6 +15,10 @@ export interface AudioContextState {
     mediaStream: MediaStream | null;
     recognition: globalThis.SpeechRecognition | null;
     analyser: AnalyserNode | null;
+    systemAudio: {
+        hasSystemAudio: boolean;
+        systemAudioError?: string;
+    };
 }
 
 export interface VisualizerProps {
