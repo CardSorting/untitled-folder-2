@@ -4,8 +4,8 @@
   "description": "Backend server for audio capture and Claude integration",
   "main": "dist/index.js",
   "scripts": {
-    "start": "node dist/index.js",
-    "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node' src/index.ts",
+    "start": "node -r module-alias/register dist/index.js",
+    "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node -r tsconfig-paths/register' src/index.ts",
     "build": "tsc",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -21,6 +21,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",
     "express": "^4.18.2",
+    "module-alias": "^2.2.3",
     "pg": "^8.13.3",
     "prisma": "^6.3.1",
     "socket.io": "^4.8.1",
@@ -33,6 +34,15 @@
     "@types/node": "^18.15.11",
     "nodemon": "^2.0.22",
     "ts-node": "^10.9.1",
+    "tsconfig-paths": "^4.2.0",
     "typescript": "^5.0.4"
+  },
+  "_moduleAliases": {
+    "@": "dist",
+    "@core": "dist/core",
+    "@application": "dist/application",
+    "@infrastructure": "dist/infrastructure",
+    "@presentation": "dist/presentation",
+    "@shared": "dist/shared"
   }
 }

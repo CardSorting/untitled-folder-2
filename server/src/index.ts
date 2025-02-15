@@ -2,12 +2,12 @@ import express from 'express';
 import { createServer } from 'http';
 import cors from 'cors';
 import { config } from 'dotenv';
-import { WebSocketManager } from './websocket/WebSocketManager';
-import { RepositoryFactory, DatabaseConfig } from './infrastructure/persistence/RepositoryFactory';
-import { ServiceFactory } from './application/ServiceFactory';
-import { setupRoutes } from './presentation/routes';
-import { setupErrorHandling } from './presentation/middleware/errorHandler';
-import { Result } from './shared/types/Result';
+import { WebSocketManager } from '@/websocket/WebSocketManager';
+import { RepositoryFactory, DatabaseConfig } from '@infrastructure/persistence/RepositoryFactory';
+import { ServiceFactory } from '@application/ServiceFactory';
+import { setupRoutes } from '@presentation/routes';
+import { setupErrorHandling } from '@presentation/middleware/errorHandler';
+import { Result } from '@shared/types/Result';
 
 config();
 
@@ -72,7 +72,12 @@ async function startServer() {
     const server = createServer(app);
 
     // Initialize WebSocket manager
-    const wsManager = await WebSocketManager.initialize();
+    const wsManagerResult = await WebSocketManager.initialize();
+    if (wsManagerResult.isFailure) {
+      throw new Error(wsManagerResult.getError());
+    }
+
+    const wsManager = wsManagerResult.getValue();
     wsManager.initialize(server);
 
     server.listen(port, () => {
