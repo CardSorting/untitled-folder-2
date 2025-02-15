@@ -3,13 +3,17 @@ import { Server as HttpServer } from 'http';
 import { WebSocketMessage } from '../types/websocket';
 import { AnthropicStreamHandler } from './handlers/anthropic-stream-handler';
 import { StreamConfig } from './types/stream';
+import { DatabaseFactory } from '../database/DatabaseFactory';
+import { MessageService } from '../services/MessageService';
+import { IDatabase } from '../interfaces/database/IDatabase';
+import { IMessageRepository } from '../interfaces/database/IMessageRepository';
 
 export class WebSocketManager {
   private static instance: WebSocketManager | null = null;
   private io: SocketServer | null = null;
   private readonly anthropicHandler: AnthropicStreamHandler;
 
-  private constructor() {
+  private constructor(private database: IDatabase, private messageRepository: IMessageRepository) {
     this.anthropicHandler = AnthropicStreamHandler.getInstance();
     
     // Configure with strict settings for better context preservation
@@ -36,9 +40,27 @@ export class WebSocketManager {
     });
   }
 
+  public static async initialize(): Promise<WebSocketManager> {
+    if (!WebSocketManager.instance) {
+      const connectionString = process.env.DATABASE_URL;
+      if (!connectionString) {
+        throw new Error('DATABASE_URL environment variable is required');
+      }
+
+      const { database, messageRepository } = await DatabaseFactory.createFromConnectionString(
+        'postgres',
+        connectionString
+      );
+
+      WebSocketManager.instance = new WebSocketManager(database, messageRepository);
+      MessageService.initialize(messageRepository);
+    }
+    return WebSocketManager.instance;
+  }
+
   public static getInstance(): WebSocketManager {
     if (!WebSocketManager.instance) {
-      WebSocketManager.instance = new WebSocketManager();
+      throw new Error('WebSocketManager must be initialized first');
     }
     return WebSocketManager.instance;
   }
@@ -72,6 +94,9 @@ export class WebSocketManager {
     return async (message: WebSocketMessage) => {
       try {
         console.log('Received message:', message);
+        
+        // Save message to database
+        await MessageService.getInstance().saveWebSocketMessage(message);
         
         // Emit acknowledgment
         socket.emit('message', {

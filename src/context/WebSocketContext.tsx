@@ -29,8 +29,20 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const webSocketService = WebSocketService.getInstance();
 
   useEffect(() => {
-    const handleStateChange = (newState: WebSocketState) => {
+    const handleStateChange = async (newState: WebSocketState) => {
       setState(newState);
+      // When connected, fetch historical messages
+      if (newState.connected) {
+        try {
+          const response = await fetch(`${process.env.SERVER_URL || 'http://localhost:3000'}/messages/recent`);
+          if (response.ok) {
+            const historicalMessages = await response.json();
+            setMessages(historicalMessages);
+          }
+        } catch (error) {
+          console.error('Failed to fetch historical messages:', error);
+        }
+      }
     };
 
     const handleMessage = (message: WebSocketMessage) => {

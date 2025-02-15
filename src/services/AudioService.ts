@@ -23,13 +23,6 @@ export class AudioService implements IAudioService {
   }> {
     try {
       // Check browser support
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        throw new AudioContextError(
-          'System audio capture is not supported',
-          'Please use a modern browser with screen sharing support'
-        );
-      }
-
       if (!window.AudioContext && !window.webkitAudioContext) {
         throw new AudioContextError(
           'Audio processing is not supported',
@@ -37,11 +30,56 @@ export class AudioService implements IAudioService {
         );
       }
 
+      // Check for display media support
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        throw new AudioContextError(
+          'System audio capture is not supported',
+          'Please use Chrome or Edge browser with screen sharing support'
+        );
+      }
+
       // Get system audio stream through display media
-      this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
-        audio: true,
-        video: false
-      });
+      try {
+        // First try to get display media with audio
+        this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
+          audio: true,
+          video: {
+            width: 1,
+            height: 1,
+            frameRate: 1
+          }
+        });
+
+        // Ensure we got an audio track
+        const audioTracks = this.mediaStream.getAudioTracks();
+        if (audioTracks.length === 0) {
+          throw new AudioContextError(
+            'No audio track available',
+            'Please ensure you select "Share audio" when choosing a window/tab'
+          );
+        }
+
+        // Stop video track if it exists since we don't need it
+        const videoTracks = this.mediaStream.getVideoTracks();
+        videoTracks.forEach(track => track.stop());
+        videoTracks.forEach(track => this.mediaStream?.removeTrack(track));
+
+      } catch (err) {
+        if (err instanceof Error) {
+          if (err.name === 'NotAllowedError') {
+            throw new AudioContextError(
+              'Screen sharing was denied',
+              'Please allow screen sharing to capture system audio'
+            );
+          } else if (err.name === 'NotSupportedError' || err.name === 'NotReadableError') {
+            throw new AudioContextError(
+              'System audio capture is not supported',
+              'Please use Chrome or Edge browser and ensure you select "Share audio" when sharing'
+            );
+          }
+        }
+        throw err;
+      }
 
       // Create audio context
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
