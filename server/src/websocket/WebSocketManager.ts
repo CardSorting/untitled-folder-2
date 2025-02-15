@@ -95,20 +95,27 @@ export class WebSocketManager {
       try {
         console.log('Received message:', message);
         
-        // Save message to database
+        // Save user message to database
         await MessageService.getInstance().saveWebSocketMessage(message);
+        
+        // Create a response message ID that will be used for streaming
+        const responseId = `response-${message.id}`;
         
         // Emit acknowledgment
         socket.emit('message', {
           id: message.id,
           type: 'message',
-          content: 'Message received',
-          sender: 'system',
+          content: message.content,
+          sender: 'user',
           timestamp: Date.now()
         });
 
         // Process message with Anthropic
-        await this.anthropicHandler.handleMessage(socket, message);
+        // Pass the response ID so the stream handler can use it as parentMessageId
+        await this.anthropicHandler.handleMessage(socket, {
+          ...message,
+          id: responseId
+        });
       } catch (error) {
         console.error('Error processing message:', error);
         socket.emit('message', {

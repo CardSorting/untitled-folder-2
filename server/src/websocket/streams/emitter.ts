@@ -8,12 +8,12 @@ export class SocketStreamEmitter implements IStreamEmitter {
     private readonly messageId: string
   ) {}
 
-  public emitProgress(content: string): void {
-    this.emit('stream', content);
+  public emitProgress(message: WebSocketMessage): void {
+    this.socket.emit('message', message);
   }
 
-  public emitComplete(content: string): void {
-    this.emit('message', content);
+  public emitComplete(message: WebSocketMessage): void {
+    this.socket.emit('message', message);
   }
 
   public emitError(error: Error): void {
@@ -27,14 +27,4 @@ export class SocketStreamEmitter implements IStreamEmitter {
     this.socket.emit('message', message);
   }
 
-  private emit(type: 'stream' | 'message', content: string): void {
-    const message: WebSocketMessage = {
-      id: this.messageId,
-      type,
-      content,
-      sender: 'ai',
-      timestamp: Date.now()
-    };
-    this.socket.emit('message', message);
-  }
 }

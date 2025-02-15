@@ -61,9 +61,12 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
   }
 
   public async handleMessage(socket: Socket, message: WebSocketMessage): Promise<void> {
-    const responseId = `response-${message.id}`;
-    const emitter = new SocketStreamEmitter(socket, responseId);
-    const buffer = new StreamBuffer((content) => this.strategy.shouldEmitContent(content));
+    const emitter = new SocketStreamEmitter(socket, message.id);
+    const buffer = new StreamBuffer((content) => 
+      content.length >= 10 || // Emit after 10 characters
+      content.includes('\n') || // Emit on newline
+      this.strategy.shouldEmitContent(content) // Or if strategy suggests
+    );
 
     try {
       const stream = await this.modelClient.createStream(message.content);
@@ -75,7 +78,16 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
           buffer.add(processedContent);
 
           if (buffer.shouldEmit()) {
-            emitter.emitProgress(buffer.getContent());
+            const content = buffer.getContent();
+            emitter.emitProgress({
+              id: `${message.id}-${Date.now()}`,
+              type: 'stream',
+              content,
+              sender: 'ai',
+              timestamp: Date.now(),
+              parentMessageId: message.id,
+              streamComplete: false
+            });
             buffer.clear();
           }
         }
@@ -84,7 +96,15 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
       // Emit any remaining content and the final complete message
       const finalContent = buffer.getContent();
       if (finalContent) {
-        emitter.emitComplete(finalContent);
+        emitter.emitProgress({
+          id: `${message.id}-${Date.now()}`,
+          type: 'stream',
+          content: finalContent,
+              sender: 'ai',
+          timestamp: Date.now(),
+          parentMessageId: message.id,
+          streamComplete: true
+        });
       }
     } catch (error) {
       console.error('Anthropic API error:', error);

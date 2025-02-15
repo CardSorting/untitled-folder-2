@@ -7,6 +7,7 @@ interface WebSocketContextValue {
   messages: WebSocketMessage[];
   sendMessage: (content: string) => void;
   clearMessages: () => void;
+  streamingMessages: Map<string, WebSocketMessage>;
 }
 
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
@@ -26,6 +27,7 @@ interface WebSocketProviderProps {
 export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const [state, setState] = useState<WebSocketState>({ connected: false });
   const [messages, setMessages] = useState<WebSocketMessage[]>([]);
+  const [streamingMessages, setStreamingMessages] = useState<Map<string, WebSocketMessage>>(new Map());
   const webSocketService = WebSocketService.getInstance();
 
   useEffect(() => {
@@ -46,7 +48,23 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     };
 
     const handleMessage = (message: WebSocketMessage) => {
-      setMessages(prev => [...prev, message]);
+      if (message.type === 'stream') {
+        setStreamingMessages(prev => {
+          const newMap = new Map(prev);
+          if (message.streamComplete) {
+            newMap.delete(message.parentMessageId!);
+            setMessages(prevMessages => [...prevMessages, {
+              ...message,
+              type: 'message'
+            }]);
+          } else {
+            newMap.set(message.parentMessageId!, message);
+          }
+          return newMap;
+        });
+      } else {
+        setMessages(prev => [...prev, message]);
+      }
     };
 
     const handleError = (error: Error) => {
@@ -91,6 +109,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     messages,
     sendMessage,
     clearMessages,
+    streamingMessages
   };
 
   return (

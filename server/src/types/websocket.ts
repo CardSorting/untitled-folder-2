@@ -4,6 +4,14 @@ export interface WebSocketMessage {
   content: string;
   sender: 'user' | 'ai' | 'system';
   timestamp: number;
+  streamComplete?: boolean;
+  parentMessageId?: string;
+}
+
+export interface StreamingMessage extends WebSocketMessage {
+  type: 'stream';
+  parentMessageId: string;
+  streamComplete: boolean;
 }
 
 export interface WebSocketState {

@@ -3,7 +3,7 @@ import { useWebSocket } from '../../context/WebSocketContext';
 import styles from './MessageList.module.css';
 
 export function MessageList() {
-  const { messages, state } = useWebSocket();
+  const { messages, state, streamingMessages } = useWebSocket();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,19 +52,41 @@ export function MessageList() {
     );
   }
 
+  const renderMessages = () => {
+    const allMessages = [...messages];
+    
+    // Insert streaming messages at their appropriate positions
+    streamingMessages.forEach((streamMsg) => {
+      if (streamMsg.parentMessageId) {
+        const parentIndex = allMessages.findIndex(
+          (msg) => msg.id === streamMsg.parentMessageId
+        );
+        if (parentIndex !== -1) {
+          allMessages.splice(parentIndex + 1, 0, streamMsg);
+        } else {
+          allMessages.push(streamMsg);
+        }
+      } else {
+        allMessages.push(streamMsg);
+      }
+    });
+
+    return allMessages.map((message) => (
+      <div
+        key={message.id}
+        className={`${styles.message} ${styles[message.sender.toLowerCase()]}`}
+      >
+        <div className={styles.messageSender}>{message.sender}</div>
+        <div className={styles.messageContent}>
+          {renderContent(message.content, message.type)}
+        </div>
+      </div>
+    ));
+  };
+
   return (
     <div className={styles.messageList} ref={listRef}>
-      {messages.map((message) => (
-        <div
-          key={message.id}
-          className={`${styles.message} ${styles[message.sender.toLowerCase()]}`}
-        >
-          <div className={styles.messageSender}>{message.sender}</div>
-          <div className={styles.messageContent}>
-            {renderContent(message.content, message.type)}
-          </div>
-        </div>
-      ))}
+      {renderMessages()}
     </div>
   );
 }

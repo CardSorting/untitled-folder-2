@@ -39,8 +39,8 @@ export interface IStreamProcessor {
 }
 
 export interface IStreamEmitter {
-  emitProgress(content: string): void;
-  emitComplete(content: string): void;
+  emitProgress(message: WebSocketMessage): void;
+  emitComplete(message: WebSocketMessage): void;
   emitError(error: Error): void;
 }
 
