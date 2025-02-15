@@ -72,8 +72,13 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Root route for API status
+// Health check route for wait-on
 app.get('/', (req, res) => {
+  res.sendStatus(200);
+});
+
+// API status route
+app.get('/api', (req, res) => {
   res.json({
     status: 'ok',
     message: 'WebSocket Chat API Server',
@@ -117,7 +122,8 @@ async function startServer() {
       // Update environment variables to reflect the actual port
       process.env.PORT = availablePort.toString();
       
-      // Log connection details
+      // Log connection details in a format that can be parsed by the client process
+      console.log(`SERVER_READY:${availablePort}`);
       console.log(`API URL: http://localhost:${availablePort}/api`);
       console.log(`WebSocket URL: ws://localhost:${availablePort}`);
     });

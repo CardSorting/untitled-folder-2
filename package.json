@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev:client": "vite",
     "dev:server": "cd server && npm run dev",
-    "dev": "concurrently \"npm run dev:server\" \"wait-on http-get://localhost:3001 && npm run dev:client\"",
+    "dev": "node start-dev.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
