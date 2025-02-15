@@ -1,9 +1,14 @@
+import { v4 as uuidv4 } from 'uuid';
 import { AudioCapture } from '../../domain/entities/AudioCapture';
 import { WebSocketConnection } from '../../domain/entities/WebSocketConnection';
 import { TranscriptionService } from '../services/TranscriptionService';
+import { BrowserSpeechAdapter } from '../../infrastructure/adapters/BrowserSpeechAdapter';
+import { SystemAudioAdapter } from '../../infrastructure/adapters/SystemAudioAdapter';
 import { ConnectionStateChanged } from '../../domain/events/ConnectionStateChanged';
+import { IAudioCapture } from '../../domain/ports/IAudioCapture';
+import { ITranscriptionProvider } from '../../domain/ports/IAudioCapture';
 
-export interface TranscriptionFactoryConfig {
+interface FactoryConfig {
   maxBufferSize?: number;
   maxRetries?: number;
   processingIntervalMs?: number;
@@ -11,10 +16,12 @@ export interface TranscriptionFactoryConfig {
 }
 
 export class TranscriptionFactory {
-  private static instance: TranscriptionFactory | null = null;
+  private static instance: TranscriptionFactory;
   private audioCapture: AudioCapture | null = null;
   private webSocketConnection: WebSocketConnection | null = null;
   private transcriptionService: TranscriptionService | null = null;
+  private browserSpeechAdapter: BrowserSpeechAdapter | null = null;
+  private systemAudioAdapter: SystemAudioAdapter | null = null;
 
   private constructor() {}
 
@@ -25,44 +32,36 @@ export class TranscriptionFactory {
     return TranscriptionFactory.instance;
   }
 
-  public initialize(config: TranscriptionFactoryConfig = {}): TranscriptionService {
-    // Create instances if they don't exist
-    if (!this.audioCapture) {
-      this.audioCapture = new AudioCapture(config.maxBufferSize || 100);
-    }
+  public async initialize(config: FactoryConfig): Promise<TranscriptionService | null> {
+    try {
+      // Create base instances
+      this.audioCapture = new AudioCapture(config.maxBufferSize);
+      this.webSocketConnection = new WebSocketConnection(config);
+      // Initialize adapters
+      this.systemAudioAdapter = new SystemAudioAdapter();
+      await this.systemAudioAdapter.initialize();
 
-    if (!this.webSocketConnection) {
-      this.webSocketConnection = new WebSocketConnection(config.maxRetries || 5);
-      
-      if (config.onConnectionStateChange) {
-        this.webSocketConnection.onStateChange(config.onConnectionStateChange);
-      }
-    }
+      this.browserSpeechAdapter = new BrowserSpeechAdapter(this.audioCapture);
+      await this.browserSpeechAdapter.initialize();
 
-    if (!this.transcriptionService) {
+      // Create and configure the transcription service with initialized adapters
       this.transcriptionService = new TranscriptionService(
         this.audioCapture,
+        this.browserSpeechAdapter,
         this.webSocketConnection,
-        config.processingIntervalMs || 1000
+        config.processingIntervalMs
       );
-    }
 
-    return this.transcriptionService;
+      return this.transcriptionService;
+    } catch (error) {
+      console.error('Failed to initialize transcription system:', error);
+      this.reset();
+      return null;
+    }
   }
 
-  public reset(): void {
-    if (this.transcriptionService) {
-      this.transcriptionService.dispose();
-      this.transcriptionService = null;
-    }
-
-    if (this.webSocketConnection) {
-      this.webSocketConnection.clearMessageQueue();
-    }
-
-    if (this.audioCapture) {
-      this.audioCapture.clearBuffer();
-    }
+  public getTranscriptionService(): TranscriptionService | null {
+    return this.transcriptionService;
   }
 
   public getAudioCapture(): AudioCapture | null {
@@ -73,7 +72,24 @@ export class TranscriptionFactory {
     return this.webSocketConnection;
   }
 
-  public getTranscriptionService(): TranscriptionService | null {
-    return this.transcriptionService;
+  public reset(): void {
+    if (this.transcriptionService) {
+      this.transcriptionService.dispose();
+    }
+    if (this.webSocketConnection) {
+      this.webSocketConnection.disconnect();
+    }
+    if (this.browserSpeechAdapter) {
+      this.browserSpeechAdapter.dispose();
+    }
+    if (this.systemAudioAdapter) {
+      this.systemAudioAdapter.cleanup();
+    }
+
+    this.transcriptionService = null;
+    this.webSocketConnection = null;
+    this.audioCapture = null;
+    this.browserSpeechAdapter = null;
+    this.systemAudioAdapter = null;
   }
 }

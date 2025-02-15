@@ -1,24 +1,14 @@
-export interface ConnectionStateChanged {
-  type: 'CONNECTION_STATE_CHANGED';
-  connected: boolean;
-  timestamp: Date;
-  error?: string;
-  metadata?: {
-    retryAttempt: number;
-    lastConnected: Date | null;
-  };
-}
+import { DomainEvent } from './TranscriptionEvents';
 
-export function createConnectionStateChangedEvent(
-  connected: boolean,
-  error?: string,
-  metadata?: ConnectionStateChanged['metadata']
-): ConnectionStateChanged {
-  return {
-    type: 'CONNECTION_STATE_CHANGED',
-    connected,
-    timestamp: new Date(),
-    error,
-    metadata
-  };
+export class ConnectionStateChanged implements DomainEvent {
+  public readonly eventType = 'CONNECTION_STATE_CHANGED';
+  public readonly occurredAt: Date;
+
+  constructor(
+    public readonly connected: boolean,
+    public readonly error?: string,
+    occurredAt: Date = new Date()
+  ) {
+    this.occurredAt = occurredAt;
+  }
 }

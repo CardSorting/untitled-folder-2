@@ -1,142 +1,143 @@
 import { v4 as uuidv4 } from 'uuid';
-import { AudioCapture } from '../../domain/entities/AudioCapture';
+import { IAudioCapture } from '../../domain/ports/IAudioCapture';
+import { ITranscriptionProvider } from '../../domain/ports/IAudioCapture';
 import { WebSocketConnection, Message } from '../../domain/entities/WebSocketConnection';
-import { StartCaptureCommand, StopCaptureCommand, SendTranscriptCommand } from '../commands/TranscriptionCommands';
-import { BrowserSpeechAdapter } from '../../infrastructure/adapters/BrowserSpeechAdapter';
-import { SystemAudioAdapter } from '../../infrastructure/adapters/SystemAudioAdapter';
+import { 
+  CommandBus,
+  InMemoryCommandBus,
+  StartTranscriptionCommand,
+  StopTranscriptionCommand,
+  ProcessTranscriptCommand
+} from '../commands/TranscriptionCommands';
+import {
+  StartTranscriptionHandler,
+  StopTranscriptionHandler,
+  ProcessTranscriptHandler
+} from '../handlers/TranscriptionCommandHandlers';
+import { DomainEvent } from '../../domain/events/TranscriptionEvents';
 
-export interface CommandResult<T = void> {
+export interface ServiceResult<T = void> {
   success: boolean;
   data?: T;
   error?: string;
 }
 
 export class TranscriptionService {
-  private audioCapture: AudioCapture;
-  private webSocketConnection: WebSocketConnection;
-  private speechAdapter: BrowserSpeechAdapter;
-  private systemAudioAdapter: SystemAudioAdapter;
-  private readonly processingInterval: number;
+  private readonly commandBus: CommandBus;
+  private readonly sessionId: string;
   private processingTimer: NodeJS.Timeout | null = null;
 
   constructor(
-    audioCapture: AudioCapture,
-    webSocketConnection: WebSocketConnection,
-    processingIntervalMs: number = 1000
+    private readonly audioCapture: IAudioCapture,
+    private readonly transcriptionProvider: ITranscriptionProvider,
+    private readonly webSocketConnection: WebSocketConnection,
+    private readonly processingInterval: number = 1000
   ) {
-    this.audioCapture = audioCapture;
-    this.webSocketConnection = webSocketConnection;
-    this.processingInterval = processingIntervalMs;
-    this.speechAdapter = new BrowserSpeechAdapter(audioCapture);
-    this.systemAudioAdapter = new SystemAudioAdapter();
-    this.setupErrorHandling();
+    this.sessionId = uuidv4();
+    this.commandBus = new InMemoryCommandBus();
+    this.setupCommandHandlers();
+    this.setupEventHandling();
   }
 
-  private async initializeSystemAudio(): Promise<void> {
-    try {
-      await this.systemAudioAdapter.initialize();
-      this.audioCapture.setSystemAudioState(true);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      this.audioCapture.setSystemAudioState(false, message);
-      throw error;
-    }
+  private setupCommandHandlers(): void {
+    const eventEmitter = this.handleDomainEvent.bind(this);
+
+    this.commandBus.register(
+      'START_TRANSCRIPTION',
+      new StartTranscriptionHandler(
+        this.audioCapture,
+        this.transcriptionProvider,
+        eventEmitter
+      )
+    );
+
+    this.commandBus.register(
+      'STOP_TRANSCRIPTION',
+      new StopTranscriptionHandler(
+        this.audioCapture,
+        this.transcriptionProvider,
+        eventEmitter
+      )
+    );
+
+    this.commandBus.register(
+      'PROCESS_TRANSCRIPT',
+      new ProcessTranscriptHandler(eventEmitter)
+    );
   }
 
-  private setupErrorHandling(): void {
-    this.speechAdapter.onError((error) => {
-      this.audioCapture.stopCapture(error.message);
-      // Stop speech recognition but keep WebSocket connection
-      this.speechAdapter.stopRecognition();
+  private setupEventHandling(): void {
+    this.transcriptionProvider.onTranscript((content: string) => {
+      this.handleTranscript(content);
+    });
+
+    this.transcriptionProvider.onError((error: Error) => {
+      this.handleError(error);
     });
   }
 
-  public async handleStartCapture(command: StartCaptureCommand): Promise<CommandResult> {
+  private handleDomainEvent(event: DomainEvent): void {
+    // Handle domain events, potentially emitting them to subscribers
+    console.log('Domain event:', event);
+  }
+
+  public async startTranscription(): Promise<ServiceResult> {
     try {
-      if (this.audioCapture.isCapturing()) {
-        return {
-          success: false,
-          error: 'Audio capture is already in progress'
-        };
-      }
-
-      // Initialize system audio first
-      await this.initializeSystemAudio();
-      
-      // Then start capture and recognition
-      this.audioCapture.startCapture();
-      this.speechAdapter.startRecognition();
+      const command = new StartTranscriptionCommand(this.sessionId);
+      await this.commandBus.dispatch(command);
       this.startTranscriptProcessing();
-
       return { success: true };
     } catch (error) {
-      this.audioCapture.stopCapture(error instanceof Error ? error.message : 'Unknown error');
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to start capture'
+        error: error instanceof Error ? error.message : 'Failed to start transcription'
       };
     }
   }
 
-  public async handleStopCapture(command: StopCaptureCommand): Promise<CommandResult> {
+  public async stopTranscription(reason?: string): Promise<ServiceResult> {
     try {
       this.stopTranscriptProcessing();
-      this.speechAdapter.stopRecognition();
-      this.systemAudioAdapter.cleanup();
-      this.audioCapture.stopCapture(command.reason);
-      
-      // Process any remaining transcripts
-      await this.processUnprocessedTranscripts();
-      
+      const command = new StopTranscriptionCommand(this.sessionId, reason);
+      await this.commandBus.dispatch(command);
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to stop capture'
+        error: error instanceof Error ? error.message : 'Failed to stop transcription'
       };
     }
   }
 
-  public async handleSendTranscript(command: SendTranscriptCommand): Promise<CommandResult<{ queued?: boolean }>> {
-    try {
-      if (!this.webSocketConnection.isConnected()) {
-        // Queue message if disconnected
-        const message: Message = {
-          id: uuidv4(),
-          content: command.content,
-          timestamp: new Date(),
-          metadata: {
-            priority: command.priority,
-            captureTimestamp: command.captureTimestamp
-          }
-        };
-        
-        this.webSocketConnection.enqueueMessage(message);
-        return { 
-          success: true,
-          data: { queued: true }
-        };
-      }
+  private async handleTranscript(content: string): Promise<void> {
+    const command = new ProcessTranscriptCommand(
+      this.sessionId,
+      content,
+      new Date()
+    );
+    await this.commandBus.dispatch(command);
 
-      // Mark as processed in AudioCapture
-      this.audioCapture.markTranscriptProcessed(command.captureTimestamp);
-      
-      return { 
-        success: true,
-        data: { queued: false }
+    if (this.webSocketConnection.isConnected()) {
+      const message: Message = {
+        id: uuidv4(),
+        content,
+        timestamp: new Date(),
+        metadata: {
+          sessionId: this.sessionId
+        }
       };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to send transcript'
-      };
+      this.webSocketConnection.enqueueMessage(message);
     }
+  }
+
+  private handleError(error: Error): void {
+    this.stopTranscription(error.message);
   }
 
   private startTranscriptProcessing(): void {
     if (this.processingTimer === null) {
       this.processingTimer = setInterval(
-        () => this.processUnprocessedTranscripts(),
+        () => this.processQueuedMessages(),
         this.processingInterval
       );
     }
@@ -149,34 +150,26 @@ export class TranscriptionService {
     }
   }
 
-  private async processUnprocessedTranscripts(): Promise<void> {
-    const unprocessed = this.audioCapture.getUnprocessedTranscripts();
-    
-    for (const transcript of unprocessed) {
-      await this.handleSendTranscript({
-        type: 'SEND_TRANSCRIPT',
-        content: transcript.content,
-        captureTimestamp: transcript.timestamp,
-        priority: 'NORMAL'
-      });
+  private async processQueuedMessages(): Promise<void> {
+    if (this.webSocketConnection.isConnected()) {
+      this.webSocketConnection.processQueue();
     }
   }
 
   public dispose(): void {
+    this.stopTranscription('Service disposed');
     this.stopTranscriptProcessing();
-    this.speechAdapter.dispose();
-    this.systemAudioAdapter.cleanup();
   }
 
   public getAnalyser(): AnalyserNode | null {
-    return this.systemAudioAdapter.getAnalyser();
+    return this.audioCapture.getAnalyser();
   }
 
   public getAudioContext(): AudioContext | null {
-    return this.systemAudioAdapter.getAudioContext();
+    return this.audioCapture.getAudioContext();
   }
 
   public getMediaStream(): MediaStream | null {
-    return this.systemAudioAdapter.getMediaStream();
+    return this.audioCapture.getMediaStream();
   }
 }

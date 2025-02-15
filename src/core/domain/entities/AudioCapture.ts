@@ -1,3 +1,6 @@
+import { DomainEvent } from '../events/TranscriptionEvents';
+import { IAudioCapture, AudioConfig, AudioState } from '../ports/IAudioCapture';
+
 export interface CaptureState {
   isCapturing: boolean;
   startTime: Date | null;
@@ -9,11 +12,18 @@ export interface CaptureState {
   };
 }
 
-export interface AudioCaptureEvent {
-  type: 'SYSTEM_AUDIO_READY' | 'SYSTEM_AUDIO_ERROR' | 'CAPTURE_STATE_CHANGED';
-  timestamp: Date;
-  error?: string;
-  details?: string;
+export class AudioStateChangedEvent implements DomainEvent {
+  public readonly eventType: string;
+  public readonly occurredAt: Date;
+
+  constructor(
+    type: 'SYSTEM_AUDIO_READY' | 'SYSTEM_AUDIO_ERROR' | 'CAPTURE_STATE_CHANGED',
+    public readonly error?: string,
+    public readonly details?: string
+  ) {
+    this.eventType = type;
+    this.occurredAt = new Date();
+  }
 }
 
 export interface TranscriptBuffer {
@@ -22,11 +32,14 @@ export interface TranscriptBuffer {
   processed: boolean;
 }
 
-export class AudioCapture {
+export class AudioCapture implements IAudioCapture {
   private state: CaptureState;
   private transcriptionBuffer: TranscriptBuffer[];
   private readonly maxBufferSize: number;
-  private eventHandlers: ((event: AudioCaptureEvent) => void)[] = [];
+  private eventHandlers: ((event: DomainEvent) => void)[] = [];
+  private audioContext: AudioContext | null = null;
+  private mediaStream: MediaStream | null = null;
+  private analyser: AnalyserNode | null = null;
 
   constructor(maxBufferSize: number = 100) {
     this.state = {
@@ -43,15 +56,24 @@ export class AudioCapture {
     this.maxBufferSize = maxBufferSize;
   }
 
-  public onEvent(handler: (event: AudioCaptureEvent) => void): void {
+  public onStateChange(handler: (event: DomainEvent) => void): void {
     this.eventHandlers.push(handler);
   }
 
-  private emitEvent(event: AudioCaptureEvent): void {
+  private emitEvent(
+    type: 'SYSTEM_AUDIO_READY' | 'SYSTEM_AUDIO_ERROR' | 'CAPTURE_STATE_CHANGED',
+    error?: string,
+    details?: string
+  ): void {
+    const event = new AudioStateChangedEvent(type, error, details);
     this.eventHandlers.forEach(handler => handler(event));
   }
 
-  public startCapture(): void {
+  public async initialize(config?: AudioConfig): Promise<void> {
+    // Implementation will be added when integrating with system audio
+  }
+
+  public async start(): Promise<void> {
     if (!this.state.isCapturing) {
       const now = new Date();
       this.state = {
@@ -67,14 +89,11 @@ export class AudioCapture {
       };
       this.transcriptionBuffer = [];
 
-      this.emitEvent({
-        type: 'CAPTURE_STATE_CHANGED',
-        timestamp: now
-      });
+      this.emitEvent('CAPTURE_STATE_CHANGED');
     }
   }
 
-  public stopCapture(error?: string): void {
+  public async stop(error?: string): Promise<void> {
     if (this.state.isCapturing) {
       const now = new Date();
       this.state = {
@@ -84,11 +103,7 @@ export class AudioCapture {
         lastActivity: now
       };
 
-      this.emitEvent({
-        type: 'CAPTURE_STATE_CHANGED',
-        timestamp: now,
-        error
-      });
+      this.emitEvent('CAPTURE_STATE_CHANGED', error);
     }
   }
 
@@ -101,12 +116,11 @@ export class AudioCapture {
       }
     };
 
-    this.emitEvent({
-      type: ready ? 'SYSTEM_AUDIO_READY' : 'SYSTEM_AUDIO_ERROR',
-      timestamp: new Date(),
+    this.emitEvent(
+      ready ? 'SYSTEM_AUDIO_READY' : 'SYSTEM_AUDIO_ERROR',
       error,
-      details: error
-    });
+      error
+    );
   }
 
   public hasSystemAudio(): boolean {
@@ -157,8 +171,40 @@ export class AudioCapture {
     return this.state.isCapturing;
   }
 
-  public getState(): Readonly<CaptureState> {
-    return { ...this.state };
+  public getState(): AudioState {
+    return {
+      isActive: this.state.isCapturing,
+      error: this.state.error ? new Error(this.state.error) : undefined,
+      metadata: {
+        hasSystemAudio: this.state.systemAudio.hasSystemAudio,
+        systemAudioError: this.state.systemAudio.systemAudioError
+      }
+    };
+  }
+
+  public cleanup(): void {
+    this.clearBuffer();
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      this.audioContext.close();
+    }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach(track => track.stop());
+    }
+    this.audioContext = null;
+    this.mediaStream = null;
+    this.analyser = null;
+  }
+
+  public getAnalyser(): AnalyserNode | null {
+    return this.analyser;
+  }
+
+  public getAudioContext(): AudioContext | null {
+    return this.audioContext;
+  }
+
+  public getMediaStream(): MediaStream | null {
+    return this.mediaStream;
   }
 
   public clearBuffer(): void {

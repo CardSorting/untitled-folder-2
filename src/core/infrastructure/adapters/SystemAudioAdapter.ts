@@ -1,37 +1,60 @@
 import { AudioContextError } from '../../../types/errors';
+import { IAudioCapture, AudioConfig, AudioState } from '../../domain/ports/IAudioCapture';
+import { DomainEvent } from '../../domain/events/TranscriptionEvents';
 
-export interface SystemAudioConfig {
-  minWidth?: number;
-  minHeight?: number;
-  frameRate?: number;
-}
-
-export interface SystemAudioState {
-  audioContext: AudioContext | null;
-  mediaStream: MediaStream | null;
-  analyser: AnalyserNode | null;
-}
-
-export class SystemAudioAdapter {
+export class SystemAudioAdapter implements IAudioCapture {
   private audioContext: AudioContext | null = null;
   private mediaStream: MediaStream | null = null;
   private analyser: AnalyserNode | null = null;
+  private eventHandlers: ((event: DomainEvent) => void)[] = [];
+  private isActive: boolean = false;
+  private currentError: Error | undefined;
 
-  constructor(private config: SystemAudioConfig = {
+  constructor(private config: AudioConfig = {
     minWidth: 1,
     minHeight: 1,
     frameRate: 1
   }) {}
 
-  public async initialize(): Promise<void> {
+  public async initialize(config?: AudioConfig): Promise<void> {
     try {
       await this.checkBrowserSupport();
-      await this.setupSystemAudio();
+      await this.setupSystemAudio(config || this.config);
       await this.createAudioContext();
+      this.isActive = true;
+      this.currentError = undefined;
     } catch (error) {
       this.cleanup();
-      throw this.normalizeError(error);
+      this.currentError = this.normalizeError(error);
+      throw this.currentError;
     }
+  }
+
+  public async start(): Promise<void> {
+    if (!this.isActive) {
+      await this.initialize();
+    }
+  }
+
+  public async stop(): Promise<void> {
+    this.cleanup();
+    this.isActive = false;
+  }
+
+  public onStateChange(handler: (event: DomainEvent) => void): void {
+    this.eventHandlers.push(handler);
+  }
+
+  public getState(): AudioState {
+    return {
+      isActive: this.isActive,
+      error: this.currentError,
+      metadata: {
+        hasAudioContext: !!this.audioContext,
+        hasMediaStream: !!this.mediaStream,
+        hasAnalyser: !!this.analyser
+      }
+    };
   }
 
   private async checkBrowserSupport(): Promise<void> {
@@ -50,14 +73,14 @@ export class SystemAudioAdapter {
     }
   }
 
-  private async setupSystemAudio(): Promise<void> {
+  private async setupSystemAudio(config: AudioConfig): Promise<void> {
     try {
       this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
         audio: true,
         video: {
-          width: this.config.minWidth,
-          height: this.config.minHeight,
-          frameRate: this.config.frameRate
+          width: config.minWidth,
+          height: config.minHeight,
+          frameRate: config.frameRate
         }
       });
 
@@ -140,24 +163,15 @@ export class SystemAudioAdapter {
     }
   }
 
-  public isActive(): boolean {
-    return !!(
-      this.audioContext &&
-      this.mediaStream &&
-      this.analyser &&
-      this.audioContext.state !== 'closed'
-    );
-  }
-
   public getAnalyser(): AnalyserNode | null {
     return this.analyser;
   }
 
-  public getMediaStream(): MediaStream | null {
-    return this.mediaStream;
-  }
-
   public getAudioContext(): AudioContext | null {
     return this.audioContext;
+  }
+
+  public getMediaStream(): MediaStream | null {
+    return this.mediaStream;
   }
 }

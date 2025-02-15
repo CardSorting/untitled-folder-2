@@ -1,13 +1,18 @@
 import { AudioCapture } from '../../domain/entities/AudioCapture';
 import { TranscriptionError } from '../../../types/errors';
+import { ITranscriptionProvider } from '../../domain/ports/IAudioCapture';
 
-export class BrowserSpeechAdapter {
+export class BrowserSpeechAdapter implements ITranscriptionProvider {
   private recognition: SpeechRecognition | null = null;
   private audioCapture: AudioCapture;
   private errorHandler?: (error: Error) => void;
+  private transcriptHandler?: (text: string) => void;
 
   constructor(audioCapture: AudioCapture) {
     this.audioCapture = audioCapture;
+  }
+
+  public async initialize(): Promise<void> {
     this.validateBrowserSupport();
     this.initializeRecognition();
   }
@@ -42,8 +47,8 @@ export class BrowserSpeechAdapter {
       }
     }
 
-    if (finalTranscript) {
-      this.audioCapture.bufferTranscript(finalTranscript.trim());
+    if (finalTranscript && this.transcriptHandler) {
+      this.transcriptHandler(finalTranscript.trim());
     }
   }
 
@@ -86,7 +91,7 @@ export class BrowserSpeechAdapter {
     this.errorHandler(new TranscriptionError(errorMessage, details));
   }
 
-  public startRecognition(): void {
+  public async startRecognition(): Promise<void> {
     if (!this.recognition) {
       throw new TranscriptionError(
         'Recognition not initialized',
@@ -109,7 +114,7 @@ export class BrowserSpeechAdapter {
     }
   }
 
-  public stopRecognition(): void {
+  public async stopRecognition(): Promise<void> {
     if (this.recognition) {
       try {
         this.recognition.stop();
@@ -124,9 +129,14 @@ export class BrowserSpeechAdapter {
     this.errorHandler = handler;
   }
 
+  public onTranscript(handler: (text: string) => void): void {
+    this.transcriptHandler = handler;
+  }
+
   public dispose(): void {
     this.stopRecognition();
     this.recognition = null;
     this.errorHandler = undefined;
+    this.transcriptHandler = undefined;
   }
 }

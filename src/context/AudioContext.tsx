@@ -4,11 +4,16 @@ import { useWebSocket } from './WebSocketContext';
 import { LogService } from '../services/LogService';
 import { TranscriptionFactory } from '../core/application/factory/TranscriptionFactory';
 import { ConnectionStateChanged } from '../core/domain/events/ConnectionStateChanged';
-import { AudioCaptureEvent } from '../core/domain/entities/AudioCapture';
-
-import { SystemAudioState } from '../core/infrastructure/adapters/SystemAudioAdapter';
+import { AudioStateChangedEvent } from '../core/domain/entities/AudioCapture';
 import { AudioState } from '../types';
 
+interface SystemAudioStateType {
+  analyser: AnalyserNode | null;
+  audioContext: AudioContext | null;
+  mediaStream: MediaStream | null;
+  hasSystemAudio: boolean;
+  systemAudioError?: string;
+}
 
 interface AudioContextValue extends AudioState, AudioContextState {
   startCapture: () => Promise<void>;
@@ -25,7 +30,7 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [error, setError] = useState<string>('');
   const [status, setStatus] = useState<string>('Ready to capture');
   const [transcriptBuffer, setTranscriptBuffer] = useState<string>('');
-  const [systemAudioState, setSystemAudioState] = useState<SystemAudioState & { hasSystemAudio: boolean; systemAudioError?: string }>({
+  const [systemAudioState, setSystemAudioState] = useState<SystemAudioStateType>({
     analyser: null,
     audioContext: null,
     mediaStream: null,
@@ -42,13 +47,21 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     }
   }, []);
 
-  const handleAudioCaptureEvent = useCallback((event: AudioCaptureEvent) => {
-    switch (event.type) {
+  const handleAudioCaptureEvent = useCallback((event: AudioStateChangedEvent) => {
+    switch (event.eventType) {
       case 'SYSTEM_AUDIO_READY':
-        setSystemAudioState(prev => ({ ...prev, hasSystemAudio: true, systemAudioError: undefined }));
+        setSystemAudioState((prev: SystemAudioStateType) => ({ 
+          ...prev, 
+          hasSystemAudio: true, 
+          systemAudioError: undefined 
+        }));
         break;
       case 'SYSTEM_AUDIO_ERROR':
-        setSystemAudioState(prev => ({ ...prev, hasSystemAudio: false, systemAudioError: event.error }));
+        setSystemAudioState((prev: SystemAudioStateType) => ({ 
+          ...prev, 
+          hasSystemAudio: false, 
+          systemAudioError: event.error 
+        }));
         if (event.error) {
           setError(event.error);
         }
@@ -63,51 +76,53 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   // Initialize transcription system
   useEffect(() => {
-    const service = factory.initialize({
-      maxBufferSize: 100,
-      maxRetries: 5,
-      processingIntervalMs: 1000,
-      onConnectionStateChange: handleConnectionStateChange
-    });
+    let mounted = true;
 
-    if (service) {
-      // Set initial system audio state
-      setSystemAudioState({
-        analyser: service.getAnalyser(),
-        audioContext: service.getAudioContext(),
-        mediaStream: service.getMediaStream(),
-        hasSystemAudio: false
-      });
-    }
+    const initializeSystem = async () => {
+      try {
+        const service = await factory.initialize({
+          maxBufferSize: 100,
+          maxRetries: 5,
+          processingIntervalMs: 1000,
+          onConnectionStateChange: handleConnectionStateChange
+        });
 
-    // Subscribe to audio capture events
-    const audioCapture = factory.getAudioCapture();
-    if (audioCapture) {
-      audioCapture.onEvent(handleAudioCaptureEvent);
-    }
+        if (mounted && service) {
+          // Set initial system audio state
+          setSystemAudioState({
+            analyser: service.getAnalyser(),
+            audioContext: service.getAudioContext(),
+            mediaStream: service.getMediaStream(),
+            hasSystemAudio: false
+          });
+
+          // Subscribe to audio capture events
+          const audioCapture = factory.getAudioCapture();
+          if (audioCapture) {
+            audioCapture.onStateChange(handleAudioCaptureEvent);
+          }
+        }
+      } catch (error) {
+        if (mounted) {
+          setError(error instanceof Error ? error.message : 'Failed to initialize system');
+          logService.error(error instanceof Error ? error : new Error('Initialization failed'));
+        }
+      }
+    };
+
+    initializeSystem();
 
     return () => {
+      mounted = false;
       factory.reset();
     };
   }, [handleConnectionStateChange, handleAudioCaptureEvent]);
 
   const handleTranscript = useCallback((transcript: string) => {
     if (!transcript.trim()) return;
-
     logService.info('Processing transcript', `Length: ${transcript.length} characters`);
     setTranscriptBuffer(prev => prev + transcript + ' ');
-
-    const service = factory.getTranscriptionService();
-    if (service) {
-      service.handleSendTranscript({
-        type: 'SEND_TRANSCRIPT',
-        content: transcript,
-        captureTimestamp: new Date(),
-        priority: 'NORMAL'
-      }).catch(error => {
-        logService.error(error instanceof Error ? error : new Error(String(error)));
-      });
-    }
+    // Transcripts are now handled automatically by the TranscriptionService
   }, [logService]);
 
   const startCapture = useCallback(async () => {
@@ -120,9 +135,7 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         throw new Error('Transcription service not initialized');
       }
 
-      const result = await service.handleStartCapture({
-        type: 'START_CAPTURE'
-      });
+      const result = await service.startTranscription();
 
       if (!result.success) {
         throw new Error(result.error || 'Failed to start capture');
@@ -144,9 +157,7 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     
     const service = factory.getTranscriptionService();
     if (service) {
-      service.handleStopCapture({
-        type: 'STOP_CAPTURE'
-      }).catch(error => {
+      service.stopTranscription().catch(error => {
         logService.error(error instanceof Error ? error : new Error(String(error)));
       });
     }
@@ -162,7 +173,7 @@ const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     if (isCapturing) {
       const service = factory.getTranscriptionService();
       if (service) {
-        setSystemAudioState(prev => ({
+        setSystemAudioState((prev: SystemAudioStateType) => ({
           ...prev,
           analyser: service.getAnalyser(),
           audioContext: service.getAudioContext(),
