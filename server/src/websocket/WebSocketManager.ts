@@ -9,6 +9,7 @@ export class WebSocketManager {
   private static instance: WebSocketManager;
   private io: SocketIOServer | null = null;
   private streamHandler: AnthropicStreamHandler | null = null;
+  private isReady: boolean = false;
 
   private constructor() {}
 
@@ -39,16 +40,40 @@ export class WebSocketManager {
 
   public initialize(server: HttpServer): void {
     if (!this.io) {
+      // Initialize Socket.IO server
       this.io = new SocketIOServer(server, {
         cors: {
           origin: process.env.CLIENT_URL || 'http://localhost:5173',
           methods: ['GET', 'POST'],
           credentials: true
         },
-        transports: ['websocket']
+        transports: ['websocket'],
+        connectionStateRecovery: {
+          // Add connection state recovery
+          maxDisconnectionDuration: 2000,
+          skipMiddlewares: true,
+        }
       });
+
+      // Add middleware to check readiness before accepting connections
+      this.io.use((socket, next) => {
+        if (!this.isReady) {
+          next(new Error('Server not ready'));
+        } else {
+          next();
+        }
+      });
+
       this.setupSocketHandlers();
+      
+      // Mark as ready after setup is complete
+      this.isReady = true;
+      console.log('WebSocket server is ready to accept connections');
     }
+  }
+
+  public getReadyState(): boolean {
+    return this.isReady;
   }
 
   private setupSocketHandlers(): void {

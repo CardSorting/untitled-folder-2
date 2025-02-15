@@ -16,7 +16,7 @@ interface AudioContextValue extends AudioState, AudioContextState {
 
 const AudioContext = createContext<AudioContextValue | undefined>(undefined);
 
-export function AudioProvider({ children }: { children: React.ReactNode }) {
+const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isCapturing, setIsCapturing] = useState(false);
   
   const { sendMessage, state: wsState } = useWebSocket();
@@ -107,10 +107,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   return <AudioContext.Provider value={contextValue}>{children}</AudioContext.Provider>;
 }
 
-export function useAudio() {
+// Export hooks and components consistently for Fast Refresh
+const useAudio = () => {
   const context = useContext(AudioContext);
   if (context === undefined) {
     throw new Error('useAudio must be used within an AudioProvider');
   }
   return context;
-}
+};
+
+export { AudioProvider };
+export { useAudio };

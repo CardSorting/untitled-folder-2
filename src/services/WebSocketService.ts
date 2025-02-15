@@ -44,27 +44,59 @@ export class WebSocketService implements IWebSocketService {
     this.eventHandlers.set('sessionUpdate', new Set());
   }
 
+  private async checkServerHealth(): Promise<boolean> {
+    try {
+      const apiUrl = this.configService.getApiUrl();
+      const response = await fetch(`${apiUrl}/health`);
+      if (!response.ok) return false;
+      
+      const health = await response.json();
+      return health.websocket?.ready ?? false;
+    } catch (error) {
+      this.logService.warn('Health check failed, server might not be ready');
+      return false;
+    }
+  }
+
   public async connect(): Promise<void> {
     if (this.connectionPromise) {
       return this.connectionPromise;
     }
 
-    this.connectionPromise = new Promise((resolve, reject) => {
+    this.connectionPromise = new Promise(async (resolve, reject) => {
       try {
+        // Wait for server to be ready
+        let retries = 0;
+        const maxRetries = 5;
+        
+        while (retries < maxRetries) {
+          if (await this.checkServerHealth()) {
+            break;
+          }
+          await new Promise(r => setTimeout(r, 1000 * Math.pow(2, retries))); // Exponential backoff
+          retries++;
+        }
+
+        if (retries === maxRetries) {
+          throw new Error('Server not ready after maximum retries');
+        }
+
         const wsUrl = this.configService.getWsUrl();
         this.socket = io(wsUrl, {
           transports: ['websocket'],
           reconnection: true,
           reconnectionAttempts: 5,
-          reconnectionDelay: 1000,
-          timeout: 10000,
+          reconnectionDelay: 2000, // Increased from 1000
+          reconnectionDelayMax: 10000,
+          randomizationFactor: 0.5,
+          timeout: 20000, // Increased from 10000
           autoConnect: true,
           forceNew: true
         });
 
         this.setupSocketListeners(resolve, reject);
       } catch (error) {
-        this.logService.error('Failed to initialize WebSocket connection');
+        this.logService.error(error instanceof Error ? error : new Error('Failed to initialize WebSocket connection'));
         reject(error);
       }
     });
