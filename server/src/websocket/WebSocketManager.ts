@@ -64,9 +64,11 @@ export class WebSocketManager {
           await this.streamHandler?.handleMessage(socket, data);
         } catch (error) {
           console.error('Error handling socket message:', error);
+          const errorMessage = error instanceof Error ? error.message : 'Failed to process message';
           socket.emit('error', {
             type: 'error',
-            error: 'Failed to process message'
+            error: errorMessage,
+            details: error instanceof Error ? error.stack : undefined
           });
         }
       });
@@ -76,7 +78,8 @@ export class WebSocketManager {
           // Handle session creation
           callback({ session: { id: data.name, name: data.name } });
         } catch (error) {
-          callback({ error: 'Failed to create session' });
+          const errorMessage = error instanceof Error ? error.message : 'Failed to create session';
+          callback({ error: errorMessage });
         }
       });
 
@@ -85,7 +88,8 @@ export class WebSocketManager {
           // Handle session switching
           callback({});
         } catch (error) {
-          callback({ error: 'Failed to switch session' });
+          const errorMessage = error instanceof Error ? error.message : 'Failed to switch session';
+          callback({ error: errorMessage });
         }
       });
 
@@ -94,8 +98,17 @@ export class WebSocketManager {
         this.streamHandler?.handleDisconnect(socket);
       });
 
-      socket.on('error', (error) => {
-        console.error('Socket.IO error:', error);
+      socket.on('error', (error: Error) => {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error('Socket.IO error:', errorMessage);
+        
+        // Notify client of the error with details
+        socket.emit('error', {
+          type: 'error',
+          error: errorMessage,
+          details: error instanceof Error ? error.stack : undefined
+        });
+        
         this.streamHandler?.handleError(socket, error);
       });
     });

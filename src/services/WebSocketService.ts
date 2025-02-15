@@ -117,11 +117,14 @@ export class WebSocketService implements IWebSocketService {
 
     // Error handling
     this.socket.on('error', (error: Error) => {
-      this.logService.error(`WebSocket error: ${error.message}`);
-      this.notifyError(error);
+      // Create an error that includes the original as its cause
+      const wsError = new Error(`WebSocket error: ${error.message || 'Unknown error'}`);
+      wsError.cause = error; // Preserve original error
+      this.logService.error(wsError);
+      this.notifyError(wsError);
       
       if (!this.socket?.connected) {
-        reject(error);
+        reject(wsError);
       }
     });
 
@@ -158,8 +161,11 @@ export class WebSocketService implements IWebSocketService {
   }
 
   public sendMessage(content: string): void {
-    if (!this.socket?.connected) {
-      throw new Error('WebSocket not connected');
+    if (!this.socket) {
+      throw new Error('WebSocket instance not initialized');
+    }
+    if (!this.socket.connected) {
+      throw new Error('WebSocket connection not established');
     }
 
     const message: WebSocketMessage = {

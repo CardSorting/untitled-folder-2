@@ -19,7 +19,7 @@ const AudioContext = createContext<AudioContextValue | undefined>(undefined);
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isCapturing, setIsCapturing] = useState(false);
   
-  const { sendMessage } = useWebSocket();
+  const { sendMessage, state: wsState } = useWebSocket();
 
   // Initialize services as singletons using useMemo
   const services = useMemo(() => ({
@@ -40,10 +40,16 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     services.log.info('Processing transcript', `Length: ${transcript.length} characters`);
 
     try {
+      // Check WebSocket connection state before sending
+      if (!wsState.connected) {
+        throw new Error('Cannot send transcript: WebSocket not connected');
+      }
+      
       sendMessage(transcript);
       services.log.info('Sent transcript via WebSocket');
     } catch (error) {
-      handleError(error as Error);
+      services.log.error(error instanceof Error ? error : new Error(String(error)));
+      // Don't stop audio capture for websocket errors, just log them
     }
   }, [services, handleError]);
 
