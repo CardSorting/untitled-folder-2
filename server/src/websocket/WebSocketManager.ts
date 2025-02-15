@@ -82,50 +82,114 @@ export class WebSocketManager {
     this.io.on('connection', (socket) => {
       console.log('Client connected:', socket.id);
 
+      // Set up ping/pong for connection health monitoring
+      const pingInterval = setInterval(() => {
+        socket.emit('ping');
+      }, 30000);
+
+      socket.on('pong', () => {
+        socket.emit('message', {
+          id: `system-${Date.now()}`,
+          type: 'message',
+          content: 'Connection healthy',
+          sender: 'system',
+          timestamp: Date.now()
+        });
+      });
+
       socket.on('message', this.createMessageHandler(socket));
 
-      socket.on('disconnect', () => {
-        console.log('Client disconnected:', socket.id);
+      socket.on('error', (error) => {
+        console.error('Socket error:', error);
+        socket.emit('message', {
+          id: `error-${Date.now()}`,
+          type: 'error',
+          content: 'Connection error occurred. Attempting to reconnect...',
+          sender: 'system',
+          timestamp: Date.now()
+        });
       });
+
+      socket.on('disconnect', (reason) => {
+        console.log(`Client disconnected (${reason}):`, socket.id);
+        clearInterval(pingInterval);
+
+        if (reason === 'transport close' || reason === 'ping timeout') {
+          socket.emit('message', {
+            id: `system-${Date.now()}`,
+            type: 'message',
+            content: 'Connection lost. Attempting to reconnect...',
+            sender: 'system',
+            timestamp: Date.now()
+          });
+          
+          // Notify client to attempt reconnection
+          socket.emit('message', {
+            id: `system-${Date.now()}`,
+            type: 'message',
+            content: 'Please refresh the page to reconnect.',
+            sender: 'system',
+            timestamp: Date.now()
+          });
+        }
+      });
+    });
+
+    this.io.on('error', (error) => {
+      console.error('WebSocket server error:', error);
     });
   }
 
   private createMessageHandler(socket: Socket) {
     return async (message: WebSocketMessage) => {
-      try {
-        console.log('Received message:', message);
-        
-        // Save user message to database
-        await MessageService.getInstance().saveWebSocketMessage(message);
-        
-        // Create a response message ID that will be used for streaming
-        const responseId = `response-${message.id}`;
-        
-        // Emit acknowledgment
-        socket.emit('message', {
-          id: message.id,
-          type: 'message',
-          content: message.content,
-          sender: 'user',
-          timestamp: Date.now()
-        });
+      let retries = 0;
+      const maxRetries = 3;
+      const backoffDelay = 1000;
 
-        // Process message with Anthropic
-        // Pass the response ID so the stream handler can use it as parentMessageId
-        await this.anthropicHandler.handleMessage(socket, {
-          ...message,
-          id: responseId
-        });
-      } catch (error) {
-        console.error('Error processing message:', error);
-        socket.emit('message', {
-          id: message.id,
-          type: 'error',
-          content: error instanceof Error ? error.message : 'Error processing message',
-          sender: 'system',
-          timestamp: Date.now()
-        });
-      }
+      const attemptOperation = async () => {
+        try {
+          console.log('Received message:', message);
+          
+          // Save user message to database
+          await MessageService.getInstance().saveWebSocketMessage(message);
+          
+          // Create a response message ID that will be used for streaming
+          const responseId = `response-${message.id}`;
+          
+          // Emit acknowledgment
+          socket.emit('message', {
+            id: message.id,
+            type: 'message',
+            content: message.content,
+            sender: 'user',
+            timestamp: Date.now()
+          });
+
+          // Process message with Anthropic
+          await this.anthropicHandler.handleMessage(socket, {
+            ...message,
+            id: responseId
+          });
+        } catch (error) {
+          console.error(`Operation failed (attempt ${retries + 1}/${maxRetries}):`, error);
+          
+          if (retries < maxRetries - 1) {
+            retries++;
+            await new Promise(resolve => setTimeout(resolve, backoffDelay * retries));
+            return attemptOperation();
+          }
+          
+          socket.emit('message', {
+            id: `error-${Date.now()}`,
+            type: 'error',
+            content: error instanceof Error ? error.message : 'An unexpected error occurred',
+            sender: 'system',
+            timestamp: Date.now()
+          });
+        }
+      };
+
+      await attemptOperation();
     };
   }
 

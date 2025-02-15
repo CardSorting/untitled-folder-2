@@ -60,55 +60,108 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
     }
   }
 
+  private async retryWithBackoff(
+    fn: () => Promise<any>,
+    maxRetries: number = 3,
+    initialDelay: number = 1000
+  ): Promise<any> {
+    let retries = 0;
+    let delay = initialDelay;
+
+    while (retries < maxRetries) {
+      try {
+        return await fn();
+      } catch (error) {
+        retries++;
+        if (retries === maxRetries) throw error;
+        
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay *= 2; // Exponential backoff
+      }
+    }
+  }
+
   public async handleMessage(socket: Socket, message: WebSocketMessage): Promise<void> {
     const emitter = new SocketStreamEmitter(socket, message.id);
-    const buffer = new StreamBuffer((content) => 
-      content.length >= 10 || // Emit after 10 characters
-      content.includes('\n') || // Emit on newline
-      this.strategy.shouldEmitContent(content) // Or if strategy suggests
-    );
+    const buffer = new StreamBuffer((content) => this.strategy.shouldEmitContent(content));
+
+    let stream;
+    try {
+      stream = await this.retryWithBackoff(() => this.modelClient.createStream(message.content));
+    } catch (error) {
+      console.error('Failed to create stream after retries:', error);
+      emitter.emitError(new Error('Failed to establish connection. Please try again.'));
+      return;
+    }
 
     try {
-      const stream = await this.modelClient.createStream(message.content);
+      let lastEmitTime = Date.now();
+      const minEmitInterval = 500; // Minimum time between emissions in ms
 
       for await (const chunk of stream) {
-        const processedContent = this.processor.processChunk(chunk);
-        
-        if (processedContent) {
-          buffer.add(processedContent);
+        try {
+          const processedContent = this.processor.processChunk(chunk);
+          
+          if (processedContent) {
+            buffer.add(processedContent);
 
-          if (buffer.shouldEmit()) {
-            const content = buffer.getContent();
-            emitter.emitProgress({
-              id: `${message.id}-${Date.now()}`,
-              type: 'stream',
-              content,
-              sender: 'ai',
-              timestamp: Date.now(),
-              parentMessageId: message.id,
-              streamComplete: false
-            });
-            buffer.clear();
+            const currentTime = Date.now();
+            const shouldEmitTime = currentTime - lastEmitTime >= minEmitInterval;
+
+            if (buffer.shouldEmit() || shouldEmitTime) {
+              const content = buffer.getContent();
+              if (content.trim()) { // Only emit if there's actual content
+                emitter.emitProgress({
+                  id: `${message.id}-${currentTime}`,
+                  type: 'stream',
+                  content,
+                  sender: 'ai',
+                  timestamp: currentTime,
+                  parentMessageId: message.id,
+                  streamComplete: false
+                });
+                lastEmitTime = currentTime;
+                buffer.clear();
+              }
+            }
           }
+        } catch (chunkError) {
+          console.warn('Error processing chunk:', chunkError);
+          // Continue processing next chunk instead of failing completely
+          continue;
         }
       }
 
       // Emit any remaining content and the final complete message
       const finalContent = buffer.getContent();
-      if (finalContent) {
+      if (finalContent && finalContent.trim()) {
         emitter.emitProgress({
           id: `${message.id}-${Date.now()}`,
           type: 'stream',
           content: finalContent,
-              sender: 'ai',
+          sender: 'ai',
           timestamp: Date.now(),
           parentMessageId: message.id,
           streamComplete: true
         });
       }
     } catch (error) {
-      console.error('Anthropic API error:', error);
-      emitter.emitError(error instanceof Error ? error : new Error('Unknown error occurred'));
+      console.error('Stream processing error:', error);
+      // Only emit error if we haven't sent any content yet
+      if (buffer.getContent().length === 0) {
+        emitter.emitError(new Error('An error occurred while processing the message. Please try again.'));
+      } else {
+        // If we've already sent some content, try to gracefully complete the stream
+        emitter.emitProgress({
+          id: `${message.id}-${Date.now()}`,
+          type: 'stream',
+          content: buffer.getContent() + '\n\n[Message truncated due to error]',
+          sender: 'ai',
+          timestamp: Date.now(),
+          parentMessageId: message.id,
+          streamComplete: true
+        });
+      }
     }
   }
 }

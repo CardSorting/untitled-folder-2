@@ -54,6 +54,9 @@ export class WebSocketService implements IWebSocketService {
           reconnection: true,
           reconnectionAttempts: 5,
           reconnectionDelay: 1000,
+          timeout: 10000,
+          autoConnect: true,
+          forceNew: true
         });
 
         this.setupSocketListeners(resolve, reject);
@@ -72,26 +75,70 @@ export class WebSocketService implements IWebSocketService {
       return;
     }
 
+    // Connection events
     this.socket.on('connect', () => {
       this.logService.info('WebSocket connected');
       this.notifyStateChange({ connected: true });
       resolve();
     });
 
-    this.socket.on('disconnect', () => {
-      this.logService.warn('WebSocket disconnected');
+    this.socket.on('disconnect', (reason) => {
+      this.logService.warn(`WebSocket disconnected: ${reason}`);
       this.notifyStateChange({ connected: false });
+      
+      if (reason === 'io server disconnect') {
+        // Server disconnected us, attempt to reconnect
+        this.socket?.connect();
+      }
     });
 
-    this.socket.on('error', (error: Error) => {
-      this.logService.error('WebSocket error');
+    this.socket.on('connect_error', (error) => {
+      this.logService.error(`WebSocket connection error: ${error.message}`);
       this.notifyError(error);
-      reject(error);
     });
 
+    // Health check events
+    this.socket.on('ping', () => {
+      this.socket?.emit('pong');
+    });
+
+    // Message handling
     this.socket.on('message', (data: WebSocketMessage) => {
       this.logService.info('Received message');
       this.notifyMessage(data);
+    });
+
+    // Error handling
+    this.socket.on('error', (error: Error) => {
+      this.logService.error(`WebSocket error: ${error.message}`);
+      this.notifyError(error);
+      
+      if (!this.socket?.connected) {
+        reject(error);
+      }
+    });
+
+    // Reconnection events
+    this.socket.io.on('reconnect', (attempt: number) => {
+      this.logService.info(`WebSocket reconnected after ${attempt} attempts`);
+      this.notifyStateChange({ connected: true });
+    });
+
+    this.socket.io.on('reconnect_attempt', (attempt: number) => {
+      this.logService.info(`WebSocket reconnection attempt ${attempt}`);
+    });
+
+    this.socket.io.on('reconnect_error', (error: Error) => {
+      this.logService.error(`WebSocket reconnection error: ${error.message}`);
+      this.notifyError(error);
+    });
+
+    this.socket.io.on('reconnect_failed', () => {
+      this.logService.error('WebSocket reconnection failed');
+      this.notifyStateChange({ 
+        connected: false, 
+        error: 'Failed to reconnect after multiple attempts. Please refresh the page.' 
+      });
     });
   }
 
