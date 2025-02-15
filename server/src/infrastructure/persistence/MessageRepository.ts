@@ -17,6 +17,10 @@ interface MessagePersistenceModel {
 }
 
 export class MessageRepository extends BaseRepository<Message> implements IMessageRepository {
+  constructor(dbContext: any) {
+    super(dbContext, 'messages');
+  }
+
   protected toDomain(entity: MessagePersistenceModel): Result<Message> {
     const idOrError = UniqueId.create(entity.id);
     if (idOrError.isFailure) {

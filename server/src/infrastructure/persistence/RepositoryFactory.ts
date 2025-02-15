@@ -1,8 +1,9 @@
-import { IMessageRepository } from '../../core/domain/repositories/IMessageRepository';
-import { IChatSessionRepository } from '../../core/domain/repositories/IChatSessionRepository';
+import { IMessageRepository } from '@core/domain/repositories/IMessageRepository';
+import { IChatSessionRepository } from '@core/domain/repositories/IChatSessionRepository';
 import { MessageRepository } from './MessageRepository';
 import { ChatSessionRepository } from './ChatSessionRepository';
-import { Result } from '../../shared/types/Result';
+import { Result } from '@shared/types/Result';
+import { InMemoryDatabase } from './InMemoryDatabase';
 
 export interface DatabaseConfig {
   type: 'postgres' | 'mongodb';
@@ -39,35 +40,15 @@ export class RepositoryFactory implements IRepositoryFactory {
   }
 
   private async initializeDatabase(): Promise<void> {
-    // Here you would initialize your database connection
+    // For development, use in-memory database
+    if (process.env.NODE_ENV !== 'production') {
+      this.dbContext = InMemoryDatabase.getInstance();
+      return;
+    }
+
+    // Here you would initialize your production database connection
     // For example, with TypeORM, Prisma, or a custom database client
-    this.dbContext = {
-      // Mock implementation for now
-      async save(data: any) {
-        console.log('Saving:', data);
-        return true;
-      },
-      async findOne(id: string) {
-        console.log('Finding one:', id);
-        return null;
-      },
-      async find(filters: any) {
-        console.log('Finding many:', filters);
-        return [];
-      },
-      async delete(id: string) {
-        console.log('Deleting:', id);
-        return true;
-      },
-      async count(filters: any) {
-        console.log('Counting:', filters);
-        return 0;
-      },
-      async exists(id: string) {
-        console.log('Checking existence:', id);
-        return false;
-      }
-    };
+    throw new Error('Production database not yet implemented');
   }
 
   public async createMessageRepository(): Promise<Result<IMessageRepository>> {
@@ -90,8 +71,10 @@ export class RepositoryFactory implements IRepositoryFactory {
 
   public async disconnect(): Promise<Result<void>> {
     try {
-      // Here you would close your database connection
-      this.dbContext = null;
+      if (process.env.NODE_ENV === 'production') {
+        // Here you would close your production database connection
+        throw new Error('Production database disconnect not yet implemented');
+      }
       return Result.ok(undefined);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';

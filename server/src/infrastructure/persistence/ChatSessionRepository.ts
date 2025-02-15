@@ -14,6 +14,10 @@ interface ChatSessionPersistenceModel {
 }
 
 export class ChatSessionRepository extends BaseRepository<ChatSession> implements IChatSessionRepository {
+  constructor(dbContext: any) {
+    super(dbContext, 'sessions');
+  }
+
   protected toDomain(entity: ChatSessionPersistenceModel): Result<ChatSession> {
     const idOrError = UniqueId.create(entity.id);
     if (idOrError.isFailure) {

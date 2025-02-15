@@ -4,7 +4,10 @@ import { DomainEvents } from '../../core/domain/events/DomainEvent';
 import { UniqueId } from '../../core/domain/value-objects/UniqueId';
 
 export abstract class BaseRepository<T extends Entity<any>> {
-  constructor(protected readonly dbContext: any) {}
+  constructor(
+    protected readonly dbContext: any,
+    protected readonly collectionName: string
+  ) {}
 
   protected abstract toDomain(entity: any): Result<T>;
   protected abstract toPersistence(domain: T): any;
@@ -12,7 +15,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
   protected async saveAndDispatchEvents(domain: T): Promise<Result<void>> {
     try {
       const persistenceData = this.toPersistence(domain);
-      await this.dbContext.save(persistenceData);
+      await this.dbContext.save(this.collectionName, domain.getId(), persistenceData);
 
       // Dispatch domain events after successful save
       const events = domain.getDomainEvents();
@@ -31,7 +34,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
 
   protected async findOne(id: string): Promise<Result<T | null>> {
     try {
-      const entity = await this.dbContext.findOne(id);
+      const entity = await this.dbContext.findOne(this.collectionName, id);
       if (!entity) {
         return Result.ok(null);
       }
@@ -50,7 +53,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
 
   protected async findMany(filters: any): Promise<Result<T[]>> {
     try {
-      const entities = await this.dbContext.find(filters);
+      const entities = await this.dbContext.find(this.collectionName, filters);
       const domainEntities: T[] = [];
 
       for (const entity of entities) {
@@ -76,7 +79,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
 
   protected async delete(id: string): Promise<Result<void>> {
     try {
-      const result = await this.dbContext.delete(id);
+      const result = await this.dbContext.delete(this.collectionName, id);
       if (!result) {
         return Result.fail('Entity not found');
       }
@@ -89,7 +92,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
 
   protected async count(filters: any): Promise<Result<number>> {
     try {
-      const count = await this.dbContext.count(filters);
+      const count = await this.dbContext.count(this.collectionName, filters);
       return Result.ok(count);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown database error';
@@ -99,7 +102,7 @@ export abstract class BaseRepository<T extends Entity<any>> {
 
   protected async exists(id: string): Promise<Result<boolean>> {
     try {
-      const exists = await this.dbContext.exists(id);
+      const exists = await this.dbContext.exists(this.collectionName, id);
       return Result.ok(exists);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown database error';
