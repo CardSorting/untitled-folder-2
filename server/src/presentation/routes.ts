@@ -1,6 +1,7 @@
 import { Application, Router } from 'express';
 import { IServiceFactory } from '../application/ServiceFactory';
 import { NotFoundError } from '../shared/errors/AppError';
+import { createMessagesRouter } from '../routes/messages';
 
 export function setupRoutes(app: Application, serviceFactory: IServiceFactory): void {
   const router = Router();
@@ -19,48 +20,8 @@ export function setupRoutes(app: Application, serviceFactory: IServiceFactory): 
     });
   });
 
-  // Messages routes
-  router.get('/messages', async (req, res, next) => {
-    try {
-      const messageService = (await serviceFactory.createMessageService()).getValue();
-      const filters = {
-        sessionId: req.query.sessionId as string,
-        sender: req.query.sender as string,
-        fromTimestamp: req.query.from ? new Date(req.query.from as string) : undefined,
-        toTimestamp: req.query.to ? new Date(req.query.to as string) : undefined,
-        limit: req.query.limit ? parseInt(req.query.limit as string) : undefined
-      };
-
-      const result = await messageService.searchMessages(filters);
-      if (result.isFailure) {
-        return next(new NotFoundError(result.getError()));
-      }
-
-      res.json(result.getValue());
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  router.post('/messages', async (req, res, next) => {
-    try {
-      const messageService = (await serviceFactory.createMessageService()).getValue();
-      const result = await messageService.createMessage(
-        req.body.content,
-        req.body.sender,
-        req.body.sessionId,
-        req.body.type
-      );
-
-      if (result.isFailure) {
-        return next(new NotFoundError(result.getError()));
-      }
-
-      res.status(201).json({ success: true });
-    } catch (error) {
-      next(error);
-    }
-  });
+  // Mount messages routes
+  router.use('/messages', createMessagesRouter(serviceFactory));
 
   // Sessions routes
   router.get('/sessions', async (req, res, next) => {

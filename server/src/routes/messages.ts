@@ -1,53 +1,78 @@
 import { Router } from 'express';
-import { MessageService } from '../services/MessageService';
+import { IServiceFactory } from '../application/ServiceFactory';
+import { NotFoundError } from '../shared/errors/AppError';
 
-const router = Router();
+export function createMessagesRouter(serviceFactory: IServiceFactory): Router {
+  const router = Router();
 
-router.get('/recent', async (req, res) => {
-  try {
-    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
-    const messages = await MessageService.getInstance().getRecentMessages(limit);
-    res.json(messages);
-  } catch (error) {
-    console.error('Failed to fetch recent messages:', error);
-    res.status(500).json({
-      error: error instanceof Error ? error.message : 'Failed to fetch recent messages'
-    });
-  }
-});
-
-router.get('/count', async (req, res) => {
-  try {
-    const count = await MessageService.getInstance().getMessageCount();
-    res.json({ count });
-  } catch (error) {
-    console.error('Failed to get message count:', error);
-    res.status(500).json({
-      error: error instanceof Error ? error.message : 'Failed to get message count'
-    });
-  }
-});
-
-router.delete('/range', async (req, res) => {
-  try {
-    const { fromTimestamp, toTimestamp } = req.body;
-    if (!fromTimestamp || !toTimestamp) {
-      return res.status(400).json({
-        error: 'fromTimestamp and toTimestamp are required'
+  router.get('/recent', async (req, res, next) => {
+    try {
+      const messageService = (await serviceFactory.createMessageService()).getValue();
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
+      
+      const result = await messageService.searchMessages({
+        limit
       });
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+
+      res.json(result.getValue());
+    } catch (error) {
+      next(error);
     }
+  });
 
-    const deletedCount = await MessageService.getInstance().deleteMessagesByTimeRange(
-      parseInt(fromTimestamp as string, 10),
-      parseInt(toTimestamp as string, 10)
-    );
-    res.json({ deletedCount });
-  } catch (error) {
-    console.error('Failed to delete messages:', error);
-    res.status(500).json({
-      error: error instanceof Error ? error.message : 'Failed to delete messages'
-    });
-  }
-});
+  router.get('/count', async (req, res, next) => {
+    try {
+      const messageService = (await serviceFactory.createMessageService()).getValue();
+      const result = await messageService.getMessageCount();
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
 
-export default router;
+      res.json({ count: result.getValue() });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete('/range', async (req, res, next) => {
+    try {
+      const { fromTimestamp, toTimestamp } = req.body;
+      if (!fromTimestamp || !toTimestamp) {
+        return res.status(400).json({
+          error: 'fromTimestamp and toTimestamp are required'
+        });
+      }
+
+      const messageService = (await serviceFactory.createMessageService()).getValue();
+      const messagesResult = await messageService.searchMessages({
+        fromTimestamp: new Date(parseInt(fromTimestamp as string, 10)),
+        toTimestamp: new Date(parseInt(toTimestamp as string, 10))
+      });
+
+      if (messagesResult.isFailure) {
+        return next(new NotFoundError(messagesResult.getError()));
+      }
+
+      const messages = messagesResult.getValue();
+      let deletedCount = 0;
+
+      for (const message of messages) {
+        const deleteResult = await messageService.deleteMessage(message.getId());
+        if (!deleteResult.isFailure) {
+          deletedCount++;
+        }
+      }
+
+      res.json({ deletedCount });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}
