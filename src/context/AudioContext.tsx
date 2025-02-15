@@ -66,7 +66,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       services.log.info('Speech recognition started');
 
       setIsCapturing(true);
-      services.state.setStatus('Capturing system audio...');
+      services.state.setStatus('Capturing system audio... (Select a window/tab to share audio from)');
     } catch (error) {
       handleError(error as Error);
       stopCapture();
@@ -78,7 +78,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     services.audio.cleanup();
     services.transcription.stopRecognition();
     setIsCapturing(false);
-    services.state.setStatus('Ready to capture system audio');
+    services.state.setStatus('Ready to capture system audio (will prompt for audio sharing)');
     services.state.clearTranscriptBuffer();
     services.state.setLastSpeechTime(null);
     services.log.info('Audio capture stopped successfully');

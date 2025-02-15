@@ -23,10 +23,10 @@ export class AudioService implements IAudioService {
   }> {
     try {
       // Check browser support
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
         throw new AudioContextError(
-          'Audio capture is not supported',
-          'Please use a modern browser with microphone support'
+          'System audio capture is not supported',
+          'Please use a modern browser with screen sharing support'
         );
       }
 
@@ -37,13 +37,10 @@ export class AudioService implements IAudioService {
         );
       }
 
-      // Get media stream
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          sampleRate: 44100
-        }
+      // Get system audio stream through display media
+      this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
+        audio: true,
+        video: false
       });
 
       // Create audio context
@@ -71,14 +68,14 @@ export class AudioService implements IAudioService {
 
       if (error instanceof Error) {
         if (error.name === 'NotAllowedError') {
-          errorMessage = 'Microphone access was denied';
-          details = 'Please allow microphone access and try again';
+          errorMessage = 'System audio sharing was denied';
+          details = 'Please allow system audio sharing and try again';
         } else if (error.name === 'NotFoundError') {
-          errorMessage = 'No microphone found';
-          details = 'Please connect a microphone and try again';
+          errorMessage = 'No audio source found';
+          details = 'Please ensure you have audio playback enabled';
         } else if (error.name === 'NotReadableError') {
-          errorMessage = 'Could not access microphone';
-          details = 'Please try closing other apps that might be using it';
+          errorMessage = 'Could not access system audio';
+          details = 'Please try closing other apps that might be using screen sharing';
         } else {
           details = error.message;
         }
