@@ -88,13 +88,7 @@ export class WebSocketManager {
       }, 30000);
 
       socket.on('pong', () => {
-        socket.emit('message', {
-          id: `system-${Date.now()}`,
-          type: 'message',
-          content: 'Connection healthy',
-          sender: 'system',
-          timestamp: Date.now()
-        });
+        // Keep ping/pong for connection monitoring without sending message
       });
 
       socket.on('message', this.createMessageHandler(socket));
@@ -115,19 +109,11 @@ export class WebSocketManager {
         clearInterval(pingInterval);
 
         if (reason === 'transport close' || reason === 'ping timeout') {
+          // Send a single reconnection message
           socket.emit('message', {
             id: `system-${Date.now()}`,
             type: 'message',
-            content: 'Connection lost. Attempting to reconnect...',
-            sender: 'system',
-            timestamp: Date.now()
-          });
-          
-          // Notify client to attempt reconnection
-          socket.emit('message', {
-            id: `system-${Date.now()}`,
-            type: 'message',
-            content: 'Please refresh the page to reconnect.',
+            content: 'Connection lost. Please refresh the page to reconnect.',
             sender: 'system',
             timestamp: Date.now()
           });
