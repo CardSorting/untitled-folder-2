@@ -35,4 +35,23 @@
   gap: 1rem;
   padding: 1rem;
   overflow-y: auto;
+  max-width: 800px;
+  width: 100%;
+  margin: 0 auto;
+  align-self: center;
+  box-sizing: border-box;
+}
+
+@media (max-width: 850px) {
+  .content {
+    max-width: calc(100% - 2rem);
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .content {
+    max-width: 100%;
+    padding: 0.75rem;
+  }
 }
