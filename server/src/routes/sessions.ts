@@ -4,7 +4,6 @@ import { MessageService } from '../services/MessageService';
 
 const router = express.Router();
 const chatSessionService = ChatSessionService.getInstance();
-const messageService = MessageService.getInstance();
 
 // Get all sessions
 router.get('/', async (req, res) => {
@@ -74,7 +73,7 @@ router.get('/:sessionId/messages', async (req, res) => {
       limit: parseInt(req.query.limit as string) || 100,
       offset: parseInt(req.query.offset as string) || 0
     };
-    const messages = await messageService.getRecentMessages(filters.limit);
+    const messages = await MessageService.getInstance().getRecentMessages(filters.limit);
     res.json(messages);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch session messages' });

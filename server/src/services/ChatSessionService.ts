@@ -7,16 +7,23 @@ export class ChatSessionService {
   private sessions: Map<string, IChatSession>;
   private messageService: MessageService;
 
-  private constructor() {
+  private constructor(messageService: MessageService) {
     this.sessions = new Map();
-    this.messageService = MessageService.getInstance();
+    this.messageService = messageService;
     // Create default session
     this.createSession('New Chat');
   }
 
+  public static initialize(messageService: MessageService): ChatSessionService {
+    if (!ChatSessionService.instance) {
+      ChatSessionService.instance = new ChatSessionService(messageService);
+    }
+    return ChatSessionService.instance;
+  }
+
   public static getInstance(): ChatSessionService {
     if (!ChatSessionService.instance) {
-      ChatSessionService.instance = new ChatSessionService();
+      throw new Error('ChatSessionService must be initialized with MessageService');
     }
     return ChatSessionService.instance;
   }

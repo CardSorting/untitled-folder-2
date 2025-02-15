@@ -55,8 +55,9 @@ export class WebSocketManager {
         connectionString
       );
 
+      const messageService = MessageService.initialize(messageRepository);
+      const chatSessionService = ChatSessionService.initialize(messageService);
       WebSocketManager.instance = new WebSocketManager(database, messageRepository);
-      MessageService.initialize(messageRepository);
     }
     return WebSocketManager.instance;
   }

@@ -1,134 +1,97 @@
 import express from 'express';
 import { createServer } from 'http';
 import cors from 'cors';
-import { WebSocketManager } from './websocket/WebSocketManager';
 import { config } from 'dotenv';
-import messagesRouter from './routes/messages';
-import sessionsRouter from './routes/sessions';
+import { WebSocketManager } from './websocket/WebSocketManager';
+import { RepositoryFactory, DatabaseConfig } from './infrastructure/persistence/RepositoryFactory';
+import { ServiceFactory } from './application/ServiceFactory';
+import { setupRoutes } from './presentation/routes';
+import { setupErrorHandling } from './presentation/middleware/errorHandler';
+import { Result } from './shared/types/Result';
 
 config();
 
-const app = express();
-const port = parseInt(process.env.PORT || '3001', 10);
+async function initializeServer(): Promise<Result<express.Application>> {
+  try {
+    // Initialize Express app
+    const app = express();
 
-// Function to find an available port
-const findAvailablePort = async (startPort: number): Promise<number> => {
-  const net = require('net');
-  const { exec } = require('child_process');
-  const util = require('util');
-  const execAsync = util.promisify(exec);
+    // Basic middleware
+    app.use(cors({
+      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      methods: ['GET', 'POST', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      credentials: true
+    }));
+    app.use(express.json());
 
-  const killProcessOnPort = async (port: number): Promise<void> => {
-    try {
-      // Get process ID using the port
-      const { stdout } = await execAsync(`lsof -i :${port} -t`);
-      if (stdout) {
-        const pid = stdout.trim();
-        // Kill the process
-        await execAsync(`kill -9 ${pid}`);
-        console.log(`Killed process ${pid} on port ${port}`);
-      }
-    } catch (error) {
-      // If no process found or error killing, we can proceed
-      return;
+    // Initialize database and factories
+    const dbConfig: DatabaseConfig = {
+      type: (process.env.DB_TYPE || 'postgres') as 'postgres' | 'mongodb',
+      host: process.env.DB_HOST || 'localhost',
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'chat_db'
+    };
+
+    const repositoryFactoryResult = await RepositoryFactory.initialize(dbConfig);
+    if (repositoryFactoryResult.isFailure) {
+      return Result.fail(repositoryFactoryResult.getError());
     }
-  };
 
-  const isPortAvailable = (port: number): Promise<boolean> => {
-    return new Promise((resolve) => {
-      const server = net.createServer();
-      server.once('error', async () => {
-        await killProcessOnPort(port);
-        // Try again after killing the process
-        const retryServer = net.createServer();
-        retryServer.once('error', () => {
-          resolve(false);
-        });
-        retryServer.once('listening', () => {
-          retryServer.close();
-          resolve(true);
-        });
-        retryServer.listen(port);
-      });
-      server.once('listening', () => {
-        server.close();
-        resolve(true);
-      });
-      server.listen(port);
-    });
-  };
+    const serviceFactoryResult = await ServiceFactory.initialize(repositoryFactoryResult.getValue());
+    if (serviceFactoryResult.isFailure) {
+      return Result.fail(serviceFactoryResult.getError());
+    }
 
-  let currentPort = startPort;
-  while (!(await isPortAvailable(currentPort))) {
-    currentPort++;
+    // Setup routes with initialized services
+    const serviceFactory = serviceFactoryResult.getValue();
+    setupRoutes(app, serviceFactory);
+
+    // Error handling middleware
+    setupErrorHandling(app);
+
+    return Result.ok(app);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown server initialization error';
+    return Result.fail(`Failed to initialize server: ${errorMessage}`);
   }
-  return currentPort;
-};
-
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
-}));
-app.use(express.json());
-
-// Health check route for wait-on
-app.get('/', (req, res) => {
-  res.sendStatus(200);
-});
-
-// API status route
-app.get('/api', (req, res) => {
-  res.json({
-    status: 'ok',
-    message: 'WebSocket Chat API Server',
-    version: '1.0.0',
-    endpoints: {
-      websocket: `ws://localhost:${port}`,
-      api: {
-        messages: '/api/messages',
-        root: '/api'
-      }
-    }
-  });
-});
-
-// API Routes
-app.use('/api/messages', messagesRouter);
-app.use('/api/sessions', sessionsRouter);
-
-// Handle 404s
-app.use((req, res) => {
-  res.status(404).json({
-    error: 'Not Found',
-    message: `Cannot ${req.method} ${req.url}`
-  });
-});
+}
 
 async function startServer() {
   try {
-    const availablePort = await findAvailablePort(port);
-    if (availablePort !== port) {
-      console.log(`Port ${port} is in use, using port ${availablePort} instead`);
+    const port = parseInt(process.env.PORT || '3001', 10);
+    const serverResult = await initializeServer();
+    
+    if (serverResult.isFailure) {
+      throw new Error(serverResult.getError());
     }
 
+    const app = serverResult.getValue();
     const server = createServer(app);
+
+    // Initialize WebSocket manager
     const wsManager = await WebSocketManager.initialize();
     wsManager.initialize(server);
 
-    server.listen(availablePort, () => {
-      console.log(`Server running on port ${availablePort}`);
+    server.listen(port, () => {
+      console.log(`Server running on port ${port}`);
       console.log(`WebSocket server ready for connections`);
-      
-      // Update environment variables to reflect the actual port
-      process.env.PORT = availablePort.toString();
-      
-      // Log connection details in a format that can be parsed by the client process
-      console.log(`SERVER_READY:${availablePort}`);
-      console.log(`API URL: http://localhost:${availablePort}/api`);
-      console.log(`WebSocket URL: ws://localhost:${availablePort}`);
+      console.log(`SERVER_READY:${port}`);
+      console.log(`API URL: http://localhost:${port}/api`);
+      console.log(`WebSocket URL: ws://localhost:${port}`);
     });
+
+    // Graceful shutdown
+    process.on('SIGTERM', async () => {
+      console.log('SIGTERM signal received. Closing HTTP server...');
+      server.close(() => {
+        console.log('HTTP server closed');
+        process.exit(0);
+      });
+    });
+
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
