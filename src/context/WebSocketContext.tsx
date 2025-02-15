@@ -36,7 +36,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       // When connected, fetch historical messages
       if (newState.connected) {
         try {
-          const response = await fetch(`${process.env.SERVER_URL || 'http://localhost:3000'}/messages/recent`);
+          const response = await fetch(`${process.env.VITE_API_URL || 'http://localhost:3000/api'}/messages/recent`);
           if (response.ok) {
             const historicalMessages = await response.json();
             setMessages(historicalMessages);

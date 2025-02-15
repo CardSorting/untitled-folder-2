@@ -10,11 +10,39 @@ config();
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true
+}));
 app.use(express.json());
 
+// Root route for API status
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'WebSocket Chat API Server',
+    version: '1.0.0',
+    endpoints: {
+      websocket: 'ws://localhost:3000',
+      api: {
+        messages: '/api/messages'
+      }
+    }
+  });
+});
+
 // API Routes
-app.use('/messages', messagesRouter);
+app.use('/api/messages', messagesRouter);
+
+// Handle 404s
+app.use((req, res) => {
+  res.status(404).json({
+    error: 'Not Found',
+    message: `Cannot ${req.method} ${req.url}`
+  });
+});
 
 async function startServer() {
   try {
