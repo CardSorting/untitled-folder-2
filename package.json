@@ -6,7 +6,7 @@
   "scripts": {
     "dev:client": "vite",
     "dev:server": "cd server && npm run dev",
-    "dev": "concurrently \"npm run dev:server\" \"wait-on tcp:3001 && npm run dev:client\"",
+    "dev": "concurrently \"npm run dev:server\" \"wait-on http-get://localhost:3001 && npm run dev:client\"",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
