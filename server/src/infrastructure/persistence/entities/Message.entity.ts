@@ -24,7 +24,7 @@ export class Message {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   timestamp!: Date;
 
-  @Column('uuid')
+  @Column('uuid', { name: 'session_id' })
   @Index()
   sessionId!: string;
 
@@ -32,7 +32,7 @@ export class Message {
   version!: number;
 
   @ManyToOne(() => Session, session => session.messages)
-  @JoinColumn({ name: 'sessionId' })
+  @JoinColumn({ name: 'session_id' })
   session!: Session;
 
   // Domain methods

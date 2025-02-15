@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { join } from 'path';
 import { config } from 'dotenv';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 config();
 
@@ -33,7 +34,8 @@ export const AppDataSource = new DataSource({
         join(__dirname, 'migrations', '*.{ts,js}')
     ],
     migrationsTableName: 'migrations',
-    migrationsRun: true
+    migrationsRun: true,
+    namingStrategy: new SnakeNamingStrategy()
 });
 
 export const initializeDataSource = async (): Promise<DataSource> => {

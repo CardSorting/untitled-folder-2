@@ -1,83 +1,114 @@
-import express from 'express';
-import { ChatSessionService } from '../services/ChatSessionService';
-import { MessageService } from '../services/MessageService';
+import express, { Router } from 'express';
+import { IServiceFactory } from '../application/ServiceFactory';
+import { NotFoundError } from '../shared/errors/AppError';
 
-const router = express.Router();
-const chatSessionService = ChatSessionService.getInstance();
+function createSessionsRouter(serviceFactory: IServiceFactory): Router {
+  const router = Router();
 
-// Get all sessions
-router.get('/', async (req, res) => {
-  try {
-    const sessions = await chatSessionService.getAllSessions();
-    res.json(sessions);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch sessions' });
-  }
-});
+  // Get all sessions
+  router.get('/', async (req, res, next) => {
+    try {
+      const sessionService = (await serviceFactory.createChatSessionService()).getValue();
+      const filters = {
+        fromDate: req.query.from ? new Date(req.query.from as string) : undefined,
+        toDate: req.query.to ? new Date(req.query.to as string) : undefined,
+        hasMessages: req.query.hasMessages ? req.query.hasMessages === 'true' : undefined,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+        limit: req.query.limit ? parseInt(req.query.limit as string) : undefined
+      };
 
-// Create new session
-router.post('/', async (req, res) => {
-  try {
-    const { name = 'New Chat' } = req.body;
-    const session = await chatSessionService.createSession(name);
-    res.status(201).json(session);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create session' });
-  }
-});
-
-// Get session by ID
-router.get('/:sessionId', async (req, res) => {
-  try {
-    const session = await chatSessionService.getSession(req.params.sessionId);
-    if (!session) {
-      return res.status(404).json({ error: 'Session not found' });
+      const result = await sessionService.getAllSessions(filters);
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.json(result.getValue());
+    } catch (error) {
+      next(error);
     }
-    res.json(session);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch session' });
-  }
-});
+  });
 
-// Update session
-router.patch('/:sessionId', async (req, res) => {
-  try {
-    const session = await chatSessionService.updateSession(req.params.sessionId, req.body);
-    if (!session) {
-      return res.status(404).json({ error: 'Session not found' });
+  // Create new session
+  router.post('/', async (req, res, next) => {
+    try {
+      const sessionService = (await serviceFactory.createChatSessionService()).getValue();
+      const { name = 'New Chat' } = req.body;
+      const result = await sessionService.createSession(name);
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.status(201).json(result.getValue());
+    } catch (error) {
+      next(error);
     }
-    res.json(session);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update session' });
-  }
-});
+  });
 
-// Delete session
-router.delete('/:sessionId', async (req, res) => {
-  try {
-    const deleted = await chatSessionService.deleteSession(req.params.sessionId);
-    if (!deleted) {
-      return res.status(404).json({ error: 'Session not found' });
+  // Get session by ID
+  router.get('/:sessionId', async (req, res, next) => {
+    try {
+      const sessionService = (await serviceFactory.createChatSessionService()).getValue();
+      const result = await sessionService.getSession(req.params.sessionId);
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.json(result.getValue());
+    } catch (error) {
+      next(error);
     }
-    res.status(204).send();
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete session' });
-  }
-});
+  });
 
-// Get messages for a session
-router.get('/:sessionId/messages', async (req, res) => {
-  try {
-    const filters = {
-      sessionId: req.params.sessionId,
-      limit: parseInt(req.query.limit as string) || 100,
-      offset: parseInt(req.query.offset as string) || 0
-    };
-    const messages = await MessageService.getInstance().getRecentMessages(filters.limit);
-    res.json(messages);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch session messages' });
-  }
-});
+  // Update session
+  router.patch('/:sessionId', async (req, res, next) => {
+    try {
+      const sessionService = (await serviceFactory.createChatSessionService()).getValue();
+      const result = await sessionService.updateSessionName(req.params.sessionId, req.body.name);
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
 
-export default router;
+  // Delete session
+  router.delete('/:sessionId', async (req, res, next) => {
+    try {
+      const sessionService = (await serviceFactory.createChatSessionService()).getValue();
+      const result = await sessionService.deleteSession(req.params.sessionId);
+      
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get messages for a session
+  router.get('/:sessionId/messages', async (req, res, next) => {
+    try {
+      const messageService = (await serviceFactory.createMessageService()).getValue();
+      const filters = {
+        sessionId: req.params.sessionId,
+        limit: parseInt(req.query.limit as string) || 100,
+        offset: parseInt(req.query.offset as string) || 0
+      };
+
+      const result = await messageService.searchMessages(filters);
+      if (result.isFailure) {
+        return next(new NotFoundError(result.getError()));
+      }
+      res.json(result.getValue());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}
+
+export default createSessionsRouter;

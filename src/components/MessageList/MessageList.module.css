@@ -15,6 +15,30 @@
   flex-direction: column;
   gap: 8px;
   border-top: 1px solid #E4E6EB;
+  transition: padding 0.3s ease;
+}
+
+@media (max-width: 768px) {
+  .messageList {
+    height: calc(100vh - 180px);
+    padding: 8px;
+    margin-top: 4px;
+  }
+  
+  .messageGroup {
+    max-width: 90%;
+  }
+
+  .message {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+
+  .message.user,
+  .message.claude,
+  .message.ai {
+    max-width: none;
+  }
 }
 
 .messageList::-webkit-scrollbar {
@@ -235,30 +259,4 @@
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@media (max-width: 640px) {
-  .messageList {
-    height: calc(100vh - 180px);
-    padding: 12px;
-  }
-
-  .messageGroup {
-    max-width: 85%;
-  }
-
-  .message {
-    padding: 8px 12px;
-    font-size: 14px;
-  }
-
-  .avatar {
-    width: 24px;
-    height: 24px;
-  }
-
-  .timestamp {
-    opacity: 1;
-    font-size: 10px;
-  }
 }

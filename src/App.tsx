@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AudioProvider, useAudio } from './context/AudioContext';
 import { WebSocketProvider } from './context/WebSocketContext';
 import { AudioVisualizer } from './components/AudioVisualizer/AudioVisualizer';
@@ -54,9 +54,25 @@ function AppContent() {
     }
   }, [recognition]);
 
+  const [isSidebarVisible, setIsSidebarVisible] = useState(false);
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarVisible(prev => !prev);
+  }, []);
+
   return (
     <div className={styles.container}>
-      <ChatSidebar />
+      {/* Mobile Toggle Button */}
+      <button 
+        className={styles.sidebarToggle}
+        onClick={toggleSidebar}
+        aria-label="Toggle Sidebar"
+      >
+        ☰
+      </button>
+
+      <div className={`${styles.overlay} ${isSidebarVisible ? styles.visible : ''}`} onClick={toggleSidebar} />
+      <ChatSidebar visible={isSidebarVisible} />
       <div className={styles.content}>
         <CaptureControls
           isCapturing={isCapturing}

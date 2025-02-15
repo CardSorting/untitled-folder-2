@@ -10,16 +10,19 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
 
   async save(session: DomainChatSession): Promise<Result<void>> {
     try {
-      const entity = this.repository.create({
-        id: session.getId(),
-        name: session.getName(),
-        createdAt: session.getCreatedAt(),
-        updatedAt: session.getUpdatedAt(),
-        messageCount: session.getMessageCount(),
-        version: session.getVersion()
-      });
-
-      await this.repository.save(entity);
+      await this.repository
+        .createQueryBuilder()
+        .insert()
+        .into(SessionEntity)
+        .values({
+          id: session.getId(),
+          name: session.getName(),
+          createdAt: session.getCreatedAt(),
+          updatedAt: session.getUpdatedAt(),
+          messageCount: session.getMessageCount(),
+          version: session.getVersion()
+        })
+        .execute();
       return Result.ok(undefined);
     } catch (error) {
       return Result.fail(`Failed to save chat session: ${error}`);
@@ -28,17 +31,21 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
 
   async update(session: DomainChatSession): Promise<Result<void>> {
     try {
-      const entity = await this.repository.findOne({ where: { id: session.getId() } });
-      if (!entity) {
+      const result = await this.repository
+        .createQueryBuilder()
+        .update(SessionEntity)
+        .set({
+          name: session.getName(),
+          updatedAt: session.getUpdatedAt(),
+          messageCount: session.getMessageCount(),
+          version: session.getVersion()
+        })
+        .where('id = :id', { id: session.getId() })
+        .execute();
+
+      if (result.affected === 0) {
         return Result.fail(`Chat session not found: ${session.getId()}`);
       }
-
-      entity.name = session.getName();
-      entity.updatedAt = session.getUpdatedAt();
-      entity.messageCount = session.getMessageCount();
-      entity.version = session.getVersion();
-
-      await this.repository.save(entity);
       return Result.ok(undefined);
     } catch (error) {
       return Result.fail(`Failed to update chat session: ${error}`);
@@ -47,7 +54,9 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
 
   async findById(id: string): Promise<Result<DomainChatSession>> {
     try {
-      const entity = await this.repository.findOne({ where: { id } });
+      const entity = await this.repository.createQueryBuilder('session')
+      .where('session.id = :id', { id })
+      .getOne();
       if (!entity) {
         return Result.fail(`Chat session not found: ${id}`);
       }
@@ -119,7 +128,10 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
 
   async exists(id: string): Promise<Result<boolean>> {
     try {
-      const count = await this.repository.count({ where: { id } });
+      const count = await this.repository
+        .createQueryBuilder('session')
+        .where('session.id = :id', { id })
+        .getCount();
       return Result.ok(count > 0);
     } catch (error) {
       return Result.fail(`Failed to check chat session existence: ${error}`);
@@ -161,10 +173,10 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
       const oneDayAgo = new Date();
       oneDayAgo.setDate(oneDayAgo.getDate() - 1);
 
-      const entity = await this.repository.findOne({
-        where: { updatedAt: oneDayAgo },
-        order: { updatedAt: 'DESC' }
-      });
+      const entity = await this.repository.createQueryBuilder('session')
+        .where('session.updatedAt >= :oneDayAgo', { oneDayAgo })
+        .orderBy('session.updatedAt', 'DESC')
+        .getOne();
 
       if (!entity) {
         return Result.ok(null);
@@ -178,10 +190,10 @@ export class PostgresChatSessionRepository implements IChatSessionRepository {
 
   async findByName(name: string): Promise<Result<DomainChatSession[]>> {
     try {
-      const entities = await this.repository.find({
-        where: { name },
-        order: { updatedAt: 'DESC' }
-      });
+      const entities = await this.repository.createQueryBuilder('session')
+        .where('session.name = :name', { name })
+        .orderBy('session.updatedAt', 'DESC')
+        .getMany();
 
       const sessions: DomainChatSession[] = [];
       for (const entity of entities) {

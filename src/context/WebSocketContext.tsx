@@ -41,16 +41,28 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   useEffect(() => {
     const handleStateChange = async (newState: WebSocketState) => {
       setState(newState);
-      // When connected, fetch historical messages
+      // When connected, fetch historical messages and sessions
       if (newState.connected) {
         try {
-          const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/messages/recent`);
-          if (response.ok) {
-            const historicalMessages = await response.json();
+          const [messagesResponse, sessionsResponse] = await Promise.all([
+            fetch(`${import.meta.env.VITE_API_URL}/messages/recent`),
+            fetch(`${import.meta.env.VITE_API_URL}/sessions`)
+          ]);
+          
+          if (messagesResponse.ok) {
+            const historicalMessages = await messagesResponse.json();
             setMessages(historicalMessages);
           }
+          
+          if (sessionsResponse.ok) {
+            const sessionData = await sessionsResponse.json();
+            setSessions(sessionData);
+            if (sessionData.length > 0) {
+              setCurrentSession(sessionData[0]);
+            }
+          }
         } catch (error) {
-          console.error('Failed to fetch historical messages:', error);
+          console.error('Failed to fetch historical data:', error);
         }
       }
     };

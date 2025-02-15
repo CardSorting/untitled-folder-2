@@ -21,6 +21,32 @@
   position: relative;
 }
 
+.sidebarToggle {
+  display: none;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 1001;
+  padding: 8px 12px;
+  background-color: var(--gray-3);
+  border: 1px solid var(--gray-6);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 20px;
+  color: var(--gray-12);
+  transition: background-color 0.2s;
+}
+
+.sidebarToggle:hover {
+  background-color: var(--gray-4);
+}
+
+@media (max-width: 768px) {
+  .sidebarToggle {
+    display: block;
+  }
+}
+
 .content {
   flex: 1;
   height: 100%;
@@ -41,8 +67,25 @@
 
   .content {
     padding: 8px;
+    padding-top: 60px; /* Space for the toggle button */
     gap: 8px;
     border-left: none;
-    border-top: 1px solid var(--gray-6);
+  }
+}
+
+.overlay {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .overlay.visible {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 999;
   }
 }

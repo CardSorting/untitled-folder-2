@@ -5,6 +5,38 @@
   border-right: 1px solid var(--gray-6);
   display: flex;
   flex-direction: column;
+  transition: transform 0.3s ease;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 85%;
+    height: 100vh;
+    z-index: 1000;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.visible {
+    transform: translateX(0);
+  }
+
+  .overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+  }
+
+  .overlay.visible {
+    display: block;
+  }
 }
 
 .header {
@@ -42,7 +74,7 @@
   cursor: pointer;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   transition: background-color 0.2s;
 }
 
@@ -57,6 +89,9 @@
 .sessionInfo {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .sessionName {
@@ -69,11 +104,22 @@
   text-overflow: ellipsis;
 }
 
-.messageCount {
-  display: block;
+.sessionDetails {
+  display: flex;
+  flex-direction: column;
   font-size: 12px;
   color: var(--gray-11);
-  margin-top: 2px;
+  gap: 2px;
+}
+
+.timestamp {
+  color: var(--gray-10);
+  font-size: 11px;
+}
+
+.messageCount {
+  font-size: 12px;
+  color: var(--gray-11);
 }
 
 .sessionActions {
@@ -81,6 +127,7 @@
   gap: 4px;
   opacity: 0;
   transition: opacity 0.2s;
+  padding-top: 2px;
 }
 
 .sessionItem:hover .sessionActions {

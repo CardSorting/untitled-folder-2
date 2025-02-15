@@ -2,7 +2,11 @@ import React from 'react';
 import { useWebSocket } from '../../context/WebSocketContext';
 import styles from './ChatSidebar.module.css';
 
-export function ChatSidebar() {
+interface ChatSidebarProps {
+  visible?: boolean;
+}
+
+export function ChatSidebar({ visible = false }: ChatSidebarProps) {
   const { sessions, currentSession, createSession, switchSession, deleteSession, renameSession } = useWebSocket();
 
   const handleCreateSession = () => {
@@ -29,13 +33,14 @@ export function ChatSidebar() {
   };
 
   return (
-    <div className={styles.sidebar}>
-      <div className={styles.header}>
-        <button className={styles.newChatButton} onClick={handleCreateSession}>
-          New Chat
-        </button>
-      </div>
-      <div className={styles.sessionList}>
+    <>
+      <div className={`${styles.sidebar} ${visible ? styles.visible : ''}`}>
+        <div className={styles.header}>
+          <button className={styles.newChatButton} onClick={handleCreateSession}>
+            New Chat
+          </button>
+        </div>
+        <div className={styles.sessionList}>
         {sessions.map((session) => (
           <div
             key={session.id}
@@ -46,9 +51,14 @@ export function ChatSidebar() {
           >
             <div className={styles.sessionInfo}>
               <span className={styles.sessionName}>{session.name}</span>
-              <span className={styles.messageCount}>
-                {session.messageCount} messages
-              </span>
+              <div className={styles.sessionDetails}>
+                <span className={styles.timestamp}>
+                  {new Date(session.createdAt).toLocaleString()}
+                </span>
+                <span className={styles.messageCount}>
+                  {session.messageCount} messages
+                </span>
+              </div>
             </div>
             <div className={styles.sessionActions}>
               <button
@@ -68,7 +78,8 @@ export function ChatSidebar() {
             </div>
           </div>
         ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,78 +1,101 @@
-import { v4 as uuidv4 } from 'uuid';
 import { IChatSession } from '../interfaces/database/IMessageEntity';
 import { MessageService } from './MessageService';
+import { PostgresChatSessionRepository } from '../infrastructure/persistence/repositories/PostgresChatSessionRepository';
+import { ChatSession } from '../core/domain/entities/ChatSession';
+import { Result } from '../shared/types/Result';
+import { UniqueId } from '../core/domain/value-objects/UniqueId';
+import { AppError } from '../shared/errors/AppError';
 
 export class ChatSessionService {
   private static instance: ChatSessionService | null = null;
-  private sessions: Map<string, IChatSession>;
   private messageService: MessageService;
+  private repository: PostgresChatSessionRepository;
 
-  private constructor(messageService: MessageService) {
-    this.sessions = new Map();
+  private constructor(messageService: MessageService, repository: PostgresChatSessionRepository) {
     this.messageService = messageService;
-    // Create default session
-    this.createSession('New Chat');
+    this.repository = repository;
   }
 
-  public static initialize(messageService: MessageService): ChatSessionService {
+  public static initialize(
+    messageService: MessageService,
+    repository: PostgresChatSessionRepository
+  ): ChatSessionService {
     if (!ChatSessionService.instance) {
-      ChatSessionService.instance = new ChatSessionService(messageService);
+      ChatSessionService.instance = new ChatSessionService(messageService, repository);
     }
     return ChatSessionService.instance;
   }
 
   public static getInstance(): ChatSessionService {
     if (!ChatSessionService.instance) {
-      throw new Error('ChatSessionService must be initialized with MessageService');
+      throw new Error('ChatSessionService must be initialized with dependencies');
     }
     return ChatSessionService.instance;
   }
 
-  public async createSession(name: string): Promise<IChatSession> {
-    const session: IChatSession = {
-      id: uuidv4(),
-      name,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      messageCount: 0
-    };
-    this.sessions.set(session.id, session);
-    return session;
-  }
+  public async createSession(name: string): Promise<Result<ChatSession>> {
+    const session = ChatSession.create({
+      name
+    });
 
-  public async getSession(sessionId: string): Promise<IChatSession | undefined> {
-    return this.sessions.get(sessionId);
-  }
-
-  public async getAllSessions(): Promise<IChatSession[]> {
-    return Array.from(this.sessions.values()).sort((a, b) => 
-      b.updatedAt.getTime() - a.updatedAt.getTime()
-    );
-  }
-
-  public async updateSession(sessionId: string, updates: Partial<IChatSession>): Promise<IChatSession | undefined> {
-    const session = this.sessions.get(sessionId);
-    if (!session) return undefined;
-
-    const updatedSession = {
-      ...session,
-      ...updates,
-      updatedAt: new Date()
-    };
-    this.sessions.set(sessionId, updatedSession);
-    return updatedSession;
-  }
-
-  public async deleteSession(sessionId: string): Promise<boolean> {
-    return this.sessions.delete(sessionId);
-  }
-
-  public async incrementMessageCount(sessionId: string): Promise<void> {
-    const session = this.sessions.get(sessionId);
-    if (session) {
-      session.messageCount++;
-      session.updatedAt = new Date();
-      this.sessions.set(sessionId, session);
+    if (session.isFailure) {
+      return Result.fail(session.getError());
     }
+
+    const saveResult = await this.repository.save(session.getValue());
+    if (saveResult.isFailure) {
+      return Result.fail(saveResult.getError());
+    }
+
+    return Result.ok(session.getValue());
+  }
+
+  public async getSession(sessionId: string): Promise<Result<ChatSession>> {
+    const idResult = UniqueId.create(sessionId);
+    if (idResult.isFailure) {
+      return Result.fail(idResult.getError());
+    }
+
+    return this.repository.findById(sessionId);
+  }
+
+  public async getAllSessions(): Promise<Result<ChatSession[]>> {
+    return this.repository.findAll({ 
+      limit: 100,
+      offset: 0 
+    });
+  }
+
+  public async updateSession(sessionId: string, updates: { name?: string }): Promise<Result<void>> {
+    const sessionResult = await this.getSession(sessionId);
+    if (sessionResult.isFailure) {
+      return Result.fail(sessionResult.getError());
+    }
+
+    const session = sessionResult.getValue();
+    if (updates.name) {
+      const nameResult = session.updateName(updates.name);
+      if (nameResult.isFailure) {
+        return Result.fail(nameResult.getError());
+      }
+    }
+
+    return this.repository.update(session);
+  }
+
+  public async deleteSession(sessionId: string): Promise<Result<void>> {
+    return this.repository.delete(sessionId);
+  }
+
+  public async incrementMessageCount(sessionId: string): Promise<Result<void>> {
+    const sessionResult = await this.getSession(sessionId);
+    if (sessionResult.isFailure) {
+      return Result.fail(sessionResult.getError());
+    }
+
+    const session = sessionResult.getValue();
+    session.incrementMessageCount();
+    
+    return this.repository.update(session);
   }
 }
