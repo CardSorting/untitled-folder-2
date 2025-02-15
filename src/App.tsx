@@ -6,6 +6,7 @@ import { CaptureControls } from './components/CaptureControls/CaptureControls';
 import { TranscriptionDisplay } from './components/TranscriptionDisplay/TranscriptionDisplay';
 import { MessageList } from './components/MessageList/MessageList';
 import { StatusBar } from './components/StatusBar/StatusBar';
+import { ChatSidebar } from './components/ChatSidebar/ChatSidebar';
 import styles from './App.module.css';
 
 function AppContent() {
@@ -55,6 +56,7 @@ function AppContent() {
 
   return (
     <div className={styles.container}>
+      <ChatSidebar />
       <div className={styles.content}>
         <CaptureControls
           isCapturing={isCapturing}

@@ -4,6 +4,7 @@ import cors from 'cors';
 import { WebSocketManager } from './websocket/WebSocketManager';
 import { config } from 'dotenv';
 import messagesRouter from './routes/messages';
+import sessionsRouter from './routes/sessions';
 
 config();
 
@@ -95,6 +96,7 @@ app.get('/api', (req, res) => {
 
 // API Routes
 app.use('/api/messages', messagesRouter);
+app.use('/api/sessions', sessionsRouter);
 
 // Handle 404s
 app.use((req, res) => {

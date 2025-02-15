@@ -1,13 +1,17 @@
 import { IMessageRepository } from '../interfaces/database/IMessageRepository';
 import { IMessageEntity, MessageFilters } from '../interfaces/database/IMessageEntity';
 import { WebSocketMessage } from '../types/websocket';
+import { ChatSessionService } from './ChatSessionService';
 
 export class MessageService {
   private static instance: MessageService | null = null;
   private messageRepository: IMessageRepository;
+  private currentSessionId: string = 'default';
+  private chatSessionService: ChatSessionService;
 
   private constructor(messageRepository: IMessageRepository) {
     this.messageRepository = messageRepository;
+    this.chatSessionService = ChatSessionService.getInstance();
   }
 
   public static getInstance(): MessageService {
@@ -24,14 +28,30 @@ export class MessageService {
     return MessageService.instance;
   }
 
+  public async setCurrentSession(sessionId: string) {
+    const session = await this.chatSessionService.getSession(sessionId);
+    if (!session) {
+      throw new Error(`Session ${sessionId} not found`);
+    }
+    this.currentSessionId = sessionId;
+  }
+
+  public getCurrentSession(): string {
+    return this.currentSessionId;
+  }
+
   public async saveWebSocketMessage(message: WebSocketMessage): Promise<IMessageEntity> {
     try {
-      return await this.messageRepository.saveMessage({
+      const savedMessage = await this.messageRepository.saveMessage({
         content: message.content,
         sender: message.sender,
         type: message.type,
-        timestamp: message.timestamp
+        timestamp: message.timestamp,
+        sessionId: this.currentSessionId
       });
+      
+      await this.chatSessionService.incrementMessageCount(this.currentSessionId);
+      return savedMessage;
     } catch (error) {
       console.error('Failed to save WebSocket message:', error);
       throw error;

@@ -38,10 +38,17 @@ export interface IStreamProcessor {
   processChunk(chunk: any): string | null;
 }
 
+export interface StreamEmitterConfig {
+  socket: Socket;
+  messageId: string;
+  sessionId: string;
+}
+
 export interface IStreamEmitter {
   emitProgress(message: WebSocketMessage): void;
   emitComplete(message: WebSocketMessage): void;
   emitError(error: Error): void;
+  getConfig(): StreamEmitterConfig;
 }
 
 export interface IStreamStrategy {

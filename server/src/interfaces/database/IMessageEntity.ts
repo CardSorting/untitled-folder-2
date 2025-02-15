@@ -5,6 +5,15 @@ export interface IMessageEntity {
   type: 'message' | 'stream' | 'error';
   timestamp: number;
   createdAt: Date;
+  sessionId: string;
+}
+
+export interface IChatSession {
+  id: string;
+  name: string;
+  createdAt: Date;
+  updatedAt: Date;
+  messageCount: number;
 }
 
 export interface MessageFilters {
@@ -14,4 +23,5 @@ export interface MessageFilters {
   toTimestamp?: number;
   limit?: number;
   offset?: number;
+  sessionId?: string;
 }

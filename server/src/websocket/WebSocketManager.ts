@@ -1,10 +1,11 @@
 import { Server as SocketServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
-import { WebSocketMessage } from '../types/websocket';
+import { WebSocketMessage, ChatSession } from '../types/websocket';
 import { AnthropicStreamHandler } from './handlers/anthropic-stream-handler';
 import { StreamConfig } from './types/stream';
 import { DatabaseFactory } from '../database/DatabaseFactory';
 import { MessageService } from '../services/MessageService';
+import { ChatSessionService } from '../services/ChatSessionService';
 import { IDatabase } from '../interfaces/database/IDatabase';
 import { IMessageRepository } from '../interfaces/database/IMessageRepository';
 
@@ -12,9 +13,11 @@ export class WebSocketManager {
   private static instance: WebSocketManager | null = null;
   private io: SocketServer | null = null;
   private readonly anthropicHandler: AnthropicStreamHandler;
+  private readonly chatSessionService: ChatSessionService;
 
   private constructor(private database: IDatabase, private messageRepository: IMessageRepository) {
     this.anthropicHandler = AnthropicStreamHandler.getInstance();
+    this.chatSessionService = ChatSessionService.getInstance();
     
     // Configure with strict settings for better context preservation
     this.anthropicHandler.configure({
@@ -91,6 +94,50 @@ export class WebSocketManager {
         // Keep ping/pong for connection monitoring without sending message
       });
 
+      // Session management events
+      socket.on('createSession', async (data: { name: string }, callback) => {
+        try {
+          const session = await this.chatSessionService.createSession(data.name);
+          callback({ session });
+          this.broadcastSessionUpdate();
+        } catch (error) {
+          callback({ error: error instanceof Error ? error.message : 'Failed to create session' });
+        }
+      });
+
+      socket.on('switchSession', async (data: { sessionId: string }, callback) => {
+        try {
+          const session = await this.chatSessionService.getSession(data.sessionId);
+          if (!session) {
+            throw new Error('Session not found');
+          }
+          MessageService.getInstance().setCurrentSession(data.sessionId);
+          callback({});
+        } catch (error) {
+          callback({ error: error instanceof Error ? error.message : 'Failed to switch session' });
+        }
+      });
+
+      socket.on('deleteSession', async (data: { sessionId: string }, callback) => {
+        try {
+          await this.chatSessionService.deleteSession(data.sessionId);
+          callback({});
+          this.broadcastSessionUpdate();
+        } catch (error) {
+          callback({ error: error instanceof Error ? error.message : 'Failed to delete session' });
+        }
+      });
+
+      socket.on('renameSession', async (data: { sessionId: string, name: string }, callback) => {
+        try {
+          await this.chatSessionService.updateSession(data.sessionId, { name: data.name });
+          callback({});
+          this.broadcastSessionUpdate();
+        } catch (error) {
+          callback({ error: error instanceof Error ? error.message : 'Failed to rename session' });
+        }
+      });
+
       socket.on('message', this.createMessageHandler(socket));
 
       socket.on('error', (error) => {
@@ -100,7 +147,8 @@ export class WebSocketManager {
           type: 'error',
           content: 'Connection error occurred. Attempting to reconnect...',
           sender: 'system',
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          sessionId: MessageService.getInstance().getCurrentSession()
         });
       });
 
@@ -109,16 +157,19 @@ export class WebSocketManager {
         clearInterval(pingInterval);
 
         if (reason === 'transport close' || reason === 'ping timeout') {
-          // Send a single reconnection message
           socket.emit('message', {
             id: `system-${Date.now()}`,
             type: 'message',
             content: 'Connection lost. Please refresh the page to reconnect.',
             sender: 'system',
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            sessionId: MessageService.getInstance().getCurrentSession()
           });
         }
       });
+
+      // Send initial session list
+      this.broadcastSessionUpdate();
     });
 
     this.io.on('error', (error) => {
@@ -148,7 +199,8 @@ export class WebSocketManager {
             type: 'message',
             content: message.content,
             sender: 'user',
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            sessionId: message.sessionId
           });
 
           // Process message with Anthropic
@@ -170,13 +222,20 @@ export class WebSocketManager {
             type: 'error',
             content: error instanceof Error ? error.message : 'An unexpected error occurred',
             sender: 'system',
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            sessionId: message.sessionId
           });
         }
       };
 
       await attemptOperation();
     };
+  }
+
+  private async broadcastSessionUpdate(): Promise<void> {
+    if (!this.io) return;
+    const sessions = await this.chatSessionService.getAllSessions();
+    this.io.emit('sessionUpdate', sessions);
   }
 
   public broadcast(message: WebSocketMessage): void {

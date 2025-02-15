@@ -82,7 +82,7 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
   }
 
   public async handleMessage(socket: Socket, message: WebSocketMessage): Promise<void> {
-    const emitter = new SocketStreamEmitter(socket, message.id);
+    const emitter = new SocketStreamEmitter(socket, message.id, message.sessionId);
     const buffer = new StreamBuffer((content) => this.strategy.shouldEmitContent(content));
 
     let stream;
@@ -118,7 +118,8 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
                   sender: 'ai',
                   timestamp: currentTime,
                   parentMessageId: message.id,
-                  streamComplete: false
+                  streamComplete: false,
+                  sessionId: message.sessionId
                 });
                 lastEmitTime = currentTime;
                 buffer.clear();
@@ -142,7 +143,8 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
           sender: 'ai',
           timestamp: Date.now(),
           parentMessageId: message.id,
-          streamComplete: true
+          streamComplete: true,
+          sessionId: message.sessionId
         });
       }
     } catch (error) {
@@ -159,7 +161,8 @@ export class AnthropicStreamHandler implements IAIStreamHandler {
           sender: 'ai',
           timestamp: Date.now(),
           parentMessageId: message.id,
-          streamComplete: true
+          streamComplete: true,
+          sessionId: message.sessionId
         });
       }
     }

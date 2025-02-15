@@ -3,7 +3,7 @@ import { useWebSocket } from '../../context/WebSocketContext';
 import styles from './MessageList.module.css';
 
 export function MessageList() {
-  const { messages, state, streamingMessages } = useWebSocket();
+  const { messages, state, streamingMessages, currentSession } = useWebSocket();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,7 +53,8 @@ export function MessageList() {
   }
 
   const renderMessages = () => {
-    const allMessages = [...messages];
+    const sessionMessages = messages.filter(msg => msg.sessionId === currentSession?.id);
+    const allMessages = [...sessionMessages];
     
     // Insert streaming messages at their appropriate positions
     streamingMessages.forEach((streamMsg) => {

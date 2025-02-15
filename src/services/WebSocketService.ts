@@ -5,7 +5,8 @@ import {
   WebSocketEventHandler,
   WebSocketEventMap,
   WebSocketMessage,
-  WebSocketState
+  WebSocketState,
+  ChatSession
 } from '../types/websocket';
 import { ConfigService } from './ConfigService';
 import { LogService } from './LogService';
@@ -20,6 +21,7 @@ export class WebSocketService implements IWebSocketService {
     Set<WebSocketEventHandler<any>>
   >;
   private connectionPromise: Promise<void> | null = null;
+  private currentSessionId: string = 'default';
 
   private constructor() {
     this.configService = ConfigService.getInstance();
@@ -39,6 +41,7 @@ export class WebSocketService implements IWebSocketService {
     this.eventHandlers.set('message', new Set());
     this.eventHandlers.set('stateChange', new Set());
     this.eventHandlers.set('error', new Set());
+    this.eventHandlers.set('sessionUpdate', new Set());
   }
 
   public async connect(): Promise<void> {
@@ -87,7 +90,6 @@ export class WebSocketService implements IWebSocketService {
       this.notifyStateChange({ connected: false });
       
       if (reason === 'io server disconnect') {
-        // Server disconnected us, attempt to reconnect
         this.socket?.connect();
       }
     });
@@ -106,6 +108,11 @@ export class WebSocketService implements IWebSocketService {
     this.socket.on('message', (data: WebSocketMessage) => {
       this.logService.info('Received message');
       this.notifyMessage(data);
+    });
+
+    // Session events
+    this.socket.on('sessionUpdate', (sessions: ChatSession[]) => {
+      this.notifySessionUpdate(sessions);
     });
 
     // Error handling
@@ -161,9 +168,77 @@ export class WebSocketService implements IWebSocketService {
       content,
       sender: 'user',
       timestamp: Date.now(),
+      sessionId: this.currentSessionId
     };
 
     this.socket.emit('message', message);
+  }
+
+  public async createSession(name: string): Promise<ChatSession> {
+    if (!this.socket?.connected) {
+      throw new Error('WebSocket not connected');
+    }
+
+    return new Promise((resolve, reject) => {
+      this.socket?.emit('createSession', { name }, (response: { session?: ChatSession; error?: string }) => {
+        if (response.error) {
+          reject(new Error(response.error));
+        } else if (response.session) {
+          resolve(response.session);
+        } else {
+          reject(new Error('Invalid response from server'));
+        }
+      });
+    });
+  }
+
+  public async switchSession(sessionId: string): Promise<void> {
+    if (!this.socket?.connected) {
+      throw new Error('WebSocket not connected');
+    }
+
+    return new Promise((resolve, reject) => {
+      this.socket?.emit('switchSession', { sessionId }, (response: { error?: string }) => {
+        if (response.error) {
+          reject(new Error(response.error));
+        } else {
+          this.currentSessionId = sessionId;
+          resolve();
+        }
+      });
+    });
+  }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    if (!this.socket?.connected) {
+      throw new Error('WebSocket not connected');
+    }
+
+    return new Promise((resolve, reject) => {
+      this.socket?.emit('deleteSession', { sessionId }, (response: { error?: string }) => {
+        if (response.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+
+  public async renameSession(sessionId: string, name: string): Promise<void> {
+    if (!this.socket?.connected) {
+      throw new Error('WebSocket not connected');
+    }
+
+    return new Promise((resolve, reject) => {
+      this.socket?.emit('renameSession', { sessionId, name }, (response: { error?: string }) => {
+        if (response.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve();
+        }
+      });
+    });
   }
 
   public onMessage(handler: WebSocketEventHandler<'message'>): void {
@@ -176,6 +251,10 @@ export class WebSocketService implements IWebSocketService {
 
   public onError(handler: WebSocketEventHandler<'error'>): void {
     this.addListener('error', handler);
+  }
+
+  public onSessionUpdate(handler: WebSocketEventHandler<'sessionUpdate'>): void {
+    this.addListener('sessionUpdate', handler);
   }
 
   public removeListener<T extends keyof WebSocketEventMap>(
@@ -211,5 +290,10 @@ export class WebSocketService implements IWebSocketService {
   private notifyError(error: Error): void {
     const handlers = this.eventHandlers.get('error');
     handlers?.forEach(handler => handler(error));
+  }
+
+  private notifySessionUpdate(sessions: ChatSession[]): void {
+    const handlers = this.eventHandlers.get('sessionUpdate');
+    handlers?.forEach(handler => handler(sessions));
   }
 }
