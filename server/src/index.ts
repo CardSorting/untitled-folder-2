@@ -3,7 +3,7 @@ import { createServer } from 'http';
 import cors from 'cors';
 import { config } from 'dotenv';
 import { WebSocketManager } from '@/websocket/WebSocketManager';
-import { RepositoryFactory, DatabaseConfig } from '@infrastructure/persistence/RepositoryFactory';
+import { RepositoryFactory } from '@infrastructure/persistence/RepositoryFactory';
 import { ServiceFactory } from '@application/ServiceFactory';
 import { setupRoutes } from '@presentation/routes';
 import { setupErrorHandling } from '@presentation/middleware/errorHandler';
@@ -26,16 +26,7 @@ async function initializeServer(): Promise<Result<express.Application>> {
     app.use(express.json());
 
     // Initialize database and factories
-    const dbConfig: DatabaseConfig = {
-      type: (process.env.DB_TYPE || 'postgres') as 'postgres' | 'mongodb',
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT || '5432', 10),
-      username: process.env.DB_USER || 'postgres',
-      password: process.env.DB_PASSWORD || 'postgres',
-      database: process.env.DB_NAME || 'chat_db'
-    };
-
-    const repositoryFactoryResult = await RepositoryFactory.initialize(dbConfig);
+    const repositoryFactoryResult = await RepositoryFactory.initialize();
     if (repositoryFactoryResult.isFailure) {
       return Result.fail(repositoryFactoryResult.getError());
     }
